@@ -171,6 +171,9 @@ inline void pan_powsin_6(float &l, float &r, float p)
   
 }
 
+
+constexpr float norm_1_3_db = 0.8609938f;
+
 //sinus panner, law: -1.3 dB
 #define PANMODE07 7
 inline void pan_sin_1_3 (float &l, float &r, float p) 
@@ -190,7 +193,10 @@ inline void pan_sin_1_3 (float &l, float &r, float p)
   else 
       {
        // Нормализация амплитуд с учетом -1.3 dB
-       float norm_factor = powf (10.0f, -1.3f / 20.0f) / max_amp;
+       //float norm_factor = powf (10.0f, -1.3f / 20.0f) / max_amp;
+       float norm_factor = norm_1_3_db / max_amp;
+
+
        l = left * norm_factor;
        r = right * norm_factor;
      }
