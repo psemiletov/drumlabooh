@@ -38,10 +38,10 @@ float warmify (float x, float warmth)
 const float thresholdLevel = pow(10.0f, 18.0f / 20.0f); // Значение, соответствующее +18 дБ
 
 
-float softLimit (float input) 
+float softLimit_old (float input)
 {
   // Проверяем, превышает ли входной сигнал порог
-  if (input > thresholdLevel) 
+  if (input > thresholdLevel)
      {
       // Рассчитываем множитель для понижения уровня
       float reductionFactor = thresholdLevel / input;
@@ -50,5 +50,16 @@ float softLimit (float input)
      }
 
   // Если сигнал не превышает порог, возвращаем его без изменений
+  return input;
+}
+
+
+float softLimit (float input)
+{
+  const float absInput = std::fabs (input);
+
+  if (absInput > thresholdLevel)
+    return input * (thresholdLevel / absInput);
+
   return input;
 }
