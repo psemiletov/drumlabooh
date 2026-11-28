@@ -8,8 +8,6 @@ Peter Semiletov, 2023-25
 #include "dsp.h"
 
 
-using namespace std;
-
 
 float db_scale;
 

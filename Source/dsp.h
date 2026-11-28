@@ -1,5 +1,5 @@
 /*
-Peter Semiletov, 2023-25
+Peter Semiletov, 2023-26
 */
 
 
@@ -31,25 +31,6 @@ inline float db2lin (float db)
   return (float) exp (db * db_scale);
 }
 
-/*
-static inline float db2lin (float db)
-{
-  return powf (10.0f, db / 20);
-}
-*/
-
-/*
-inline float float2db (float v)
-{
-  if (v == 0.0f)
-     return 0.0f;
-
-  if (v > 0.0f)
-     return (float) 20 * log10 (v / 1.0f);
-
-  return (float) 20 * log10 (v / -1.0f);
-}
-*/
 
 void init_db();
 
@@ -59,13 +40,13 @@ void init_db();
 
 inline bool float_greater_than (float a, float b)
 {
-  return (a - b) > ( (fabs(a) < fabs(b) ? fabs(b) : fabs(a)) * std::numeric_limits<double>::epsilon());
+  return (a - b) > ( (std::fabs(a) < std::fabs(b) ? std::fabs(b) : std::fabs(a)) * std::numeric_limits<float>::epsilon() );
 }
 
 
 inline bool float_less_than (float a, float b)
 {
-  return (b - a) > ( (fabs(a) < fabs(b) ? fabs(b) : fabs(a)) * std::numeric_limits<double>::epsilon());
+  return (b - a) > ( (std::fabs(a) < std::fabs(b) ? std::fabs(b) : std::fabs(a)) * std::numeric_limits<float>::epsilon() );
 }
 
 
@@ -74,39 +55,6 @@ inline bool float_equal (float x, float y)
   return std::abs(x - y) <= std::numeric_limits<double>::epsilon() * std::abs(x);
 }
 
-/*
-inline float conv (float v, float middle, float max)
-{
-  if (v == middle)
-     return 0;
-
-  if (v > middle)
-     return (max - middle - v);
-  else
-      return middle - v;
-}
-
-
-inline float conv_to_db (float v, float v_min, float v_max, float range_negative, float range_positive)
-{
-  if (v == 0)
-     return 0;
-
-  if (v > 0)
-     {
-      float x = v_max / range_positive;
-      float y = v_max / v;
-      return v / (y * x);
-     }
-  else
-      {
-       float x = v_min / range_negative;
-       float y = v_min / v;
-
-       return v / (y * x);
-      }
-}
-*/
 
 inline float scale_val (float val, float from_min, float from_max, float to_min, float to_max)
 {
@@ -119,7 +67,7 @@ inline float scale_val (float val, float from_min, float from_max, float to_min,
 #define PANMODE01 1
 inline void pan_sincos (float &l, float& r, float p)
 {
-  float pan = 0.5f * M_PI * p;
+  float pan = 0.5f * static_cast<float>(M_PI) * p;
   l = cos (pan);
   r = sin (pan);
 }
@@ -129,7 +77,7 @@ inline void pan_sincos (float &l, float& r, float p)
 #define PANMODE02 2
 inline void pan_sqrt (float &l, float& r, float p)
 {
-  l = sqrt (1 - p);
+  l = sqrt (1.0f - p);
   r = sqrt (p);
 }
 
@@ -138,7 +86,7 @@ inline void pan_sqrt (float &l, float& r, float p)
 #define PANMODE03 3
 inline void pan_linear0 (float &l, float& r, float p)
 {
-  l = 0.5f + (1 - p);
+  l = 0.5f + (1.0f - p);
   r = 0.5f + p;
 }
 
@@ -147,18 +95,18 @@ inline void pan_linear0 (float &l, float& r, float p)
 #define PANMODE04 4
 inline void pan_linear6 (float &l, float& r, float p)
 {
-  l = 1 - p;
+  l = 1.0f - p;
   r = p;
 }
 
 //power panner, law: -4.5 dB
 #define PANMODE05 5
-#define MYHALF_PI 1.5707964
+#define MYHALF_PI 1.57079637f
 
 inline void pan_powsin_45 (float &l, float &r, float p)
 {
-  l = pow (sin ((1 - p) * MYHALF_PI), 1.5);
-  r = pow (sin (p * MYHALF_PI), 1.5);
+  l = pow (std::sin ((1.0f - p) * MYHALF_PI), 1.5f);
+  r = pow (std::sin (p * MYHALF_PI), 1.5f);
 }
 
 
@@ -166,13 +114,13 @@ inline void pan_powsin_45 (float &l, float &r, float p)
 #define PANMODE06 6
 inline void pan_powsin_6(float &l, float &r, float p)
 {
-  l = pow (sin ((1 - p) * MYHALF_PI), 2);
-  r = pow (sin (p * MYHALF_PI), 2);
+  l = pow (sin ((1.0f - p) * MYHALF_PI), 2.0f);
+  r = pow (sin (p * MYHALF_PI), 2.0f);
   
 }
 
 
-constexpr float norm_1_3_db = 0.8609938f;
+constexpr float norm_1_3_db = 0.8609938f; // powf (10.0f, -1.3f / 20.0f)
 
 //sinus panner, law: -1.3 dB
 #define PANMODE07 7
@@ -202,8 +150,8 @@ inline void pan_sin_1_3 (float &l, float &r, float p)
      }
 }
 
-float warmify(float x, float warmth);
-float softLimit(float input);
+float warmify (float x, float warmth);
+float softLimit (float input);
 
 
 #endif
