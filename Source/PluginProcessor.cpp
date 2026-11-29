@@ -753,34 +753,20 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
       s->rnd_generator.setSeed (slot_seed);
       s->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
 
-
-      // Гоняем сидирование по всем 36 слотам на точной позиции события
-/*      for (size_t i = 0; i < MAX_SAMPLES; i++)
-      {
-        CDrumSample *slot = drumkit->a_samples[i];
-        if (! slot)
-          continue;
-
-        uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(i) * 0x9e3779b97f4a7c15ULL;
-        slot->rnd_generator.setSeed (slot_seed);
-        slot->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
-      }
-*/
       // --- ДОБАВЛЯЕМ РАСЧЕТ LIVE СЮДА (на каждый удар) ---
       if (nn >= 0 && nn < 36 && a_live_amount[nn] > 0.0f)
-      {
-        long long rnd_val = s->dsp_rnd_generator.next (-1000, 1000);
-        float rnd_normalized = (float) rnd_val / 1000.0f; // от -1.0 до 1.0
-        float depth = 0.7f * a_live_amount[nn];
-        s->live_cutoff_multiplier = 1.0f + (rnd_normalized * depth);
-      }
+         {
+          long long rnd_val = s->dsp_rnd_generator.next (-1000, 1000);
+          float rnd_normalized = (float) rnd_val / 1000.0f; // от -1.0 до 1.0
+          float depth = 0.7f * a_live_amount[nn];
+          s->live_cutoff_multiplier = 1.0f + (rnd_normalized * depth);
+         }
       else
-      {
-        s->live_cutoff_multiplier = 1.0f;
-      }
+          s->live_cutoff_multiplier = 1.0f;
+
 
       if (drumkit->kit_type == KIT_TYPE_HYDROGEN)
-        s->trigger_sample (velocity);
+          s->trigger_sample (velocity);
       else //new
         if (s->layer_index_mode == LAYER_INDEX_MODE_ALT)
           s->trigger_sample_uint_by_index (uvelocity, velocity);
@@ -790,23 +776,21 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
       //AUTOMUTE START
 
       if (s->mute_group != -1)
-      {
-        for (size_t i = 0; i < MAX_SAMPLES; i++)
-        {
-          CDrumSample *s2 = drumkit->a_samples[i]; //point to the sample
-          if (! s2 || s == s2)
-            continue;
+         for (size_t i = 0; i < MAX_SAMPLES; i++)
+             {
+              CDrumSample *s2 = drumkit->a_samples[i]; //point to the sample
+              if (! s2 || s == s2)
+                continue;
 
-          if (s2->mute_group == s->mute_group)
-          {
-            if (s2->layer_index_mode == LAYER_INDEX_MODE_ALT)
-              s2->untrigger_sample (true);
-            else
-              s2->untrigger_sample (false);
+              if (s2->mute_group == s->mute_group)
+                 {
+                  if (s2->layer_index_mode == LAYER_INDEX_MODE_ALT)
+                     s2->untrigger_sample (true);
+                  else
+                      s2->untrigger_sample (false);
 
-          }
-        }
-      }
+                 }
+             }
 
       //AUTOMUTE END
 
@@ -1085,74 +1069,56 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
            int safe_sample_pos = metadata.samplePosition > 0 ? metadata.samplePosition : 0;
            uint64_t event_pos = static_cast<uint64_t>(currentSamplePosition) + static_cast<uint64_t>(safe_sample_pos);
 
-           // Гоняем сидирование по всем 36 слотам на точной позиции события
-           /*
-           for (size_t i = 0; i < MAX_SAMPLES; i++)
-               {
-                CDrumSample *slot = drumkit->a_samples[i];
-                if (! slot)
-                   continue;
-
-                uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(i) * 0x9e3779b97f4a7c15ULL;
-                slot->rnd_generator.setSeed (slot_seed);
-                slot->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
-               }
-*/
            uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(nn) * 0x9e3779b97f4a7c15ULL;
            s->rnd_generator.setSeed (slot_seed);
            s->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
 
 
 
-      // --- ДЕТЕРМИНИРОВАННЫЙ ЛАЙВ-ОЖИВЛЯЖ НА УДАР ---
-      if (a_live_amount[nn] > 0.0f)
-      {
-        long long rnd_val = s->dsp_rnd_generator.next (-1000, 1000);
-        float rnd_normalized = (float) rnd_val / 1000.0f; // от -1.0 до 1.0
+           // --- ДЕТЕРМИНИРОВАННЫЙ ЛАЙВ-ОЖИВЛЯЖ НА УДАР ---
+           if (a_live_amount[nn] > 0.0f)
+              {
+               long long rnd_val = s->dsp_rnd_generator.next (-1000, 1000);
+               float rnd_normalized = (float) rnd_val / 1000.0f; // от -1.0 до 1.0
 
-        // Максимальный размах отклонения (например, ±30% от текущего значения, масштабированный ручкой live)
-        float depth = 0.7f * a_live_amount[nn];
-
-        // Сохраняем мультипликативный множитель (вокруг 1.0, например от 0.7 до 1.3)
-        s->live_cutoff_multiplier = 1.0f + (rnd_normalized * depth);
-      }
-      else
-        s->live_cutoff_multiplier = 1.0f; // нейтральный множитель (без изменений)
+               // Максимальный размах отклонения (например, ±30% от текущего значения, масштабированный ручкой live)
+               float depth = 0.7f * a_live_amount[nn];
+               // Сохраняем мультипликативный множитель (вокруг 1.0, например от 0.7 до 1.3)
+               s->live_cutoff_multiplier = 1.0f + (rnd_normalized * depth);
+              }
+           else
+               s->live_cutoff_multiplier = 1.0f; // нейтральный множитель (без изменений)
         // -----------------------------------------------------
 
-        if (drumkit->kit_type == KIT_TYPE_HYDROGEN)
-          s->trigger_sample (velocity);
-      else //new
-        if (s->layer_index_mode == LAYER_INDEX_MODE_ALT)
-          s->trigger_sample_uint_by_index (uvelocity, velocity);
-      else
-        s->trigger_sample_uint (uvelocity, velocity);
+           if (drumkit->kit_type == KIT_TYPE_HYDROGEN)
+               s->trigger_sample (velocity);
+           else //new
+           if (s->layer_index_mode == LAYER_INDEX_MODE_ALT)
+               s->trigger_sample_uint_by_index (uvelocity, velocity);
+           else
+               s->trigger_sample_uint (uvelocity, velocity);
 
       //AUTOMUTE START
 
-      if (s->mute_group != -1)
-      {
-        for (size_t i = 0; i < MAX_SAMPLES; i++)
-        {
-          CDrumSample *s2 = drumkit->a_samples[i]; //point to the sample
-          if (! s2 || s == s2)
-            continue;
+          if (s->mute_group != -1)
+             {
+              for (size_t i = 0; i < MAX_SAMPLES; i++)
+                  {
+                   CDrumSample *s2 = drumkit->a_samples[i]; //point to the sample
+                   if (! s2 || s == s2)
+                       continue;
 
-          if (s2->mute_group == s->mute_group)
-          {
-            if (s2->layer_index_mode == LAYER_INDEX_MODE_ALT)
-              s2->untrigger_sample (true);
-            else
-              s2->untrigger_sample (false);
-
-          }
+                   if (s2->mute_group == s->mute_group)
+                      {
+                       if (s2->layer_index_mode == LAYER_INDEX_MODE_ALT)
+                           s2->untrigger_sample (true);
+                        else
+                           s2->untrigger_sample (false);
+                     }
+                }
+            }
+         //automute end
         }
-      }
-
-      //automute end
-
-    }
-
   }
 
 
@@ -1169,88 +1135,88 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
   //for each sample out_buf_offs
   for (int out_buf_offs = 0; out_buf_offs < out_buf_length; out_buf_offs++)
     //for each drum instrument
-  {
-    for (int drum_sample_index = 0; drum_sample_index < 36; drum_sample_index++)
-    {
-      CDrumSample *s = drumkit->a_samples[drum_sample_index];
-
-      if (! s)
-        continue;
-
-      if (! s->active)
-        continue;
-
-      if (s->current_layer < 0 || static_cast<size_t>(s->current_layer) >= s->v_layers.size())
       {
-        //std::cout << "bad s->current_layer:" << s->current_layer << "\n";
-        //break;
-        continue;
-      }
+       for (int drum_sample_index = 0; drum_sample_index < 36; drum_sample_index++)
+           {
+            CDrumSample *s = drumkit->a_samples[drum_sample_index];
+
+            if (! s)
+               continue;
+
+            if (! s->active)
+               continue;
+
+            if (s->current_layer < 0 || static_cast<size_t>(s->current_layer) >= s->v_layers.size())
+               {
+                //std::cout << "bad s->current_layer:" << s->current_layer << "\n";
+               //break;
+                continue;
+               }
+
+            CDrumLayer *l = s->v_layers[s->current_layer];
+
+            if (! l)
+               {
+                std::cout << "!l at s->current_layer:" << s->current_layer << "\n";
+                break;
+               }
 
 
+            if (l->sample_offset + 1 == l->length_in_samples)
+               {
+                if (s-> layer_index_mode == LAYER_INDEX_MODE_ALT)
+                    s->untrigger_sample (true);
+                else
+                    s->untrigger_sample (false);
 
-      CDrumLayer *l = s->v_layers[s->current_layer];
-
-      if (! l)
-      {
-        std::cout << "!l at s->current_layer:" << s->current_layer << "\n";
-        break;
-      }
-
-
-      if (l->sample_offset + 1 == l->length_in_samples)
-      {
-        if (s-> layer_index_mode == LAYER_INDEX_MODE_ALT)
-          s->untrigger_sample (true);
-        else
-          s->untrigger_sample (false);
-
-        continue;
-      }
-
-      if (a_mutes[drum_sample_index]) //просто не идем дальше, не играем
-      {
-        l->sample_offset++;
-        continue;
-      }
-
-      if (l->channel_data)
-      {
-        float fl = l->channel_data[l->sample_offset++];
-
-        //DSP
-        bool lp_on = a_lps[drum_sample_index];
-
-        if (lp_on)
-        {
-          // Умножаем базовый срез на наш коэффициент
-          float target_cutoff = a_lp_cutoff[drum_sample_index] * s->live_cutoff_multiplier;
-          target_cutoff = juce::jlimit (0.0f, 0.999f, target_cutoff); // защита от выхода за границы
-
-          lp[drum_sample_index].set_cutoff (target_cutoff);
-          lp[drum_sample_index].set_resonance (a_lp_reso[drum_sample_index]);
-
-          fl = softLimit (lp[drum_sample_index].process (fl));
-        }
-
-        bool hp_on = a_hps[drum_sample_index];
+                continue;
+               }
 
 
-        if (hp_on)
-        {
-          // Используем мультипликативный множитель live-модуляции
-          float target_cutoff = a_hp_cutoff[drum_sample_index] * s->live_cutoff_multiplier;
-          target_cutoff = juce::jlimit (0.0f, 0.999f, target_cutoff); // защита от выхода за границы
-
-          hp[drum_sample_index].set_cutoff (target_cutoff);
-          hp[drum_sample_index].set_resonance (a_hp_reso[drum_sample_index]);
-
-          fl = softLimit (hp[drum_sample_index].process (fl));
-        }
+           if (a_mutes[drum_sample_index]) //просто не идем дальше, не играем
+              {
+               l->sample_offset++;
+               continue;
+              }
 
 
-        if (a_analog_on [drum_sample_index])
-          fl = warmify (fl, a_analog_amount[drum_sample_index]);
+          //rock and roll! OUTPUT SECTION
+          if (l->channel_data)
+             {
+              float fl = l->channel_data[l->sample_offset++];
+
+              //DSP
+              bool lp_on = a_lps[drum_sample_index];
+
+              if (lp_on)
+                 {
+                  // Умножаем базовый срез на наш коэффициент
+                  float target_cutoff = a_lp_cutoff[drum_sample_index] * s->live_cutoff_multiplier;
+                  target_cutoff = juce::jlimit (0.0f, 0.999f, target_cutoff); // защита от выхода за границы
+
+                  lp[drum_sample_index].set_cutoff (target_cutoff);
+                  lp[drum_sample_index].set_resonance (a_lp_reso[drum_sample_index]);
+
+                  fl = softLimit (lp[drum_sample_index].process (fl));
+                 }
+
+             bool hp_on = a_hps[drum_sample_index];
+
+             if (hp_on)
+                {
+                 // Используем мультипликативный множитель live-модуляции
+                 float target_cutoff = a_hp_cutoff[drum_sample_index] * s->live_cutoff_multiplier;
+                 target_cutoff = juce::jlimit (0.0f, 0.999f, target_cutoff); // защита от выхода за границы
+
+                 hp[drum_sample_index].set_cutoff (target_cutoff);
+                 hp[drum_sample_index].set_resonance (a_hp_reso[drum_sample_index]);
+
+                 fl = softLimit (hp[drum_sample_index].process (fl));
+                }
+
+
+           if (a_analog_on [drum_sample_index])
+               fl = warmify (fl, a_analog_amount[drum_sample_index]);
 
         //AFTER DSP
 
