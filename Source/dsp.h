@@ -20,9 +20,9 @@ Peter Semiletov, 2023-26
 #endif
 
 
-#define LUT_SIZE 1024
-extern float sin_lut[LUT_SIZE];
-void init_lut();
+//#define LUT_SIZE 1024
+//extern float sin_lut[LUT_SIZE];
+//void init_lut();
 
 extern float db_scale;
 
@@ -37,7 +37,7 @@ void init_db();
 
 
 ///
-
+/*
 inline bool float_greater_than (float a, float b)
 {
   return (a - b) > ( (std::fabs(a) < std::fabs(b) ? std::fabs(b) : std::fabs(a)) * std::numeric_limits<float>::epsilon() );
@@ -54,7 +54,7 @@ inline bool float_equal (float x, float y)
 {
   return std::abs(x - y) <= std::numeric_limits<double>::epsilon() * std::abs(x);
 }
-
+*/
 
 inline float scale_val (float val, float from_min, float from_max, float to_min, float to_max)
 {
@@ -68,8 +68,8 @@ inline float scale_val (float val, float from_min, float from_max, float to_min,
 inline void pan_sincos (float &l, float& r, float p)
 {
   float pan = 0.5f * static_cast<float>(M_PI) * p;
-  l = cos (pan);
-  r = sin (pan);
+  l = std::cos (pan);
+  r = std::sin (pan);
 }
 
 
@@ -77,8 +77,8 @@ inline void pan_sincos (float &l, float& r, float p)
 #define PANMODE02 2
 inline void pan_sqrt (float &l, float& r, float p)
 {
-  l = sqrt (1.0f - p);
-  r = sqrt (p);
+  l = std::sqrt (1.0f - p);
+  r = std::sqrt (p);
 }
 
 
@@ -105,8 +105,8 @@ inline void pan_linear6 (float &l, float& r, float p)
 
 inline void pan_powsin_45 (float &l, float &r, float p)
 {
-  l = pow (std::sin ((1.0f - p) * MYHALF_PI), 1.5f);
-  r = pow (std::sin (p * MYHALF_PI), 1.5f);
+  l = std::pow (std::sin ((1.0f - p) * MYHALF_PI), 1.5f);
+  r = std::pow (std::sin (p * MYHALF_PI), 1.5f);
 }
 
 
@@ -114,8 +114,8 @@ inline void pan_powsin_45 (float &l, float &r, float p)
 #define PANMODE06 6
 inline void pan_powsin_6(float &l, float &r, float p)
 {
-  l = pow (sin ((1.0f - p) * MYHALF_PI), 2.0f);
-  r = pow (sin (p * MYHALF_PI), 2.0f);
+  l = std::pow (std::sin ((1.0f - p) * MYHALF_PI), 2.0f);
+  r = std::pow (std::sin (p * MYHALF_PI), 2.0f);
   
 }
 
@@ -127,8 +127,8 @@ constexpr float norm_1_3_db = 0.8609938f; // powf (10.0f, -1.3f / 20.0f)
 inline void pan_sin_1_3 (float &l, float &r, float p) 
 {
  // Вычисление амплитуд для левого и правого каналов
-  float left = sinf ((1.0f - p) * MYHALF_PI);
-  float right = sinf (p * MYHALF_PI);
+  float left = std::sinf ((1.0f - p) * MYHALF_PI);
+  float right = std::sinf (p * MYHALF_PI);
 
  // Найдем максимальное значение из амплитуд для нормализации
   float max_amp = std::max (fabs(left), fabs (right));
