@@ -749,8 +749,13 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
       int safe_sample_pos = metadata.samplePosition > 0 ? metadata.samplePosition : 0;
       uint64_t event_pos = static_cast<uint64_t>(currentSamplePosition) + static_cast<uint64_t>(safe_sample_pos);
 
+      uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(nn) * 0x9e3779b97f4a7c15ULL;
+      s->rnd_generator.setSeed (slot_seed);
+      s->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
+
+
       // Гоняем сидирование по всем 36 слотам на точной позиции события
-      for (size_t i = 0; i < MAX_SAMPLES; i++)
+/*      for (size_t i = 0; i < MAX_SAMPLES; i++)
       {
         CDrumSample *slot = drumkit->a_samples[i];
         if (! slot)
@@ -760,7 +765,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         slot->rnd_generator.setSeed (slot_seed);
         slot->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
       }
-
+*/
       // --- ДОБАВЛЯЕМ РАСЧЕТ LIVE СЮДА (на каждый удар) ---
       if (nn >= 0 && nn < 36 && a_live_amount[nn] > 0.0f)
       {
@@ -925,15 +930,15 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 {
   //this code allow Ardour load kit properly when session rate is ready
   if (fresh_start)
-  {
-    session_samplerate = getSampleRate();
+     {
+      session_samplerate = getSampleRate();
 
-    if (! drumkit_path.empty())
-    {
-      load_kit (drumkit_path);
-      fresh_start = false;
-    }
-  }
+      if (! drumkit_path.empty())
+         {
+          load_kit (drumkit_path);
+          fresh_start = false;
+         }
+     }
 
 
   int num_channels = buffer.getNumChannels();
@@ -942,42 +947,42 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
   //clearing input buffer, good for Reaper
   for (int i = 0; i < num_channels; ++i)
-    buffer.clear (i, 0, out_buf_length);
+       buffer.clear (i, 0, out_buf_length);
 
   if (! drumkit)
-    return;
+      return;
 
   //  size_t v_samples_size = drumkit->v_samples.size();
 
   if (drumkit->sample_counter == 0)
-    return;
+      return;
 
 
   AudioPlayHead* play_head = getPlayHead();
   int64_t currentSamplePosition = 0;
 
   if (play_head)
-  {
-    auto positionInfo = play_head->getPosition();
-    if (positionInfo)
-    {
-      auto timeInSamples = positionInfo->getTimeInSamples();
-      // Безопасно получить значение, если оно есть, иначе оставить currentSamplePosition как 0:
+     {
+      auto positionInfo = play_head->getPosition();
+      if (positionInfo)
+         {
+          auto timeInSamples = positionInfo->getTimeInSamples();
+          // Безопасно получить значение, если оно есть, иначе оставить currentSamplePosition как 0:
 
-      if (timeInSamples.hasValue())
-        currentSamplePosition = *timeInSamples; // Используем оператор * для получения значения
-        else
-          currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
+          if (timeInSamples.hasValue())
+              currentSamplePosition = *timeInSamples; // Используем оператор * для получения значения
+          else
+              currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
+         }
     }
-  }
 
 
 
   if (currentSamplePosition == 0)
-    currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
+     currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
 
   if (currentSamplePosition < 0)
-    currentSamplePosition = 0;
+     currentSamplePosition = 0;
 
   //////////////////////
   // CACHE ALL ATOMIC PARAMETERS
@@ -992,106 +997,112 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
 
   for (size_t i = 0; i < 36; i++)
-  {
-    a_vols [i] = db2lin(*(vols[i]));
-    a_mutes [i] = *(mutes[i]) > 0.5f;
+      {
+       a_vols [i] = db2lin(*(vols[i]));
+       a_mutes [i] = *(mutes[i]) > 0.5f;
 
-    a_lps [i] = *(lps[i]) > 0.5f;
-    a_lp_cutoff [i] = *(lp_cutoff[i]);
-    a_lp_reso [i] = *(lp_reso[i]);
+       a_lps [i] = *(lps[i]) > 0.5f;
+       a_lp_cutoff [i] = *(lp_cutoff[i]);
+       a_lp_reso [i] = *(lp_reso[i]);
 
-    a_hps [i] = *(hps[i]) > 0.5f;
-    a_hp_cutoff [i] = *(hp_cutoff[i]);
-    a_hp_reso [i] = *(hp_reso[i]);
+       a_hps [i] = *(hps[i]) > 0.5f;
+       a_hp_cutoff [i] = *(hp_cutoff[i]);
+       a_hp_reso [i] = *(hp_reso[i]);
 
-    a_analog_on [i] = *(analog[i]);
-    a_analog_amount [i] = *(analog_amount[i]);
+       a_analog_on [i] = *(analog[i]);
+       a_analog_amount [i] = *(analog_amount[i]);
 
-    a_live_amount [i] = *(live_amount[i]);
+       a_live_amount [i] = *(live_amount[i]);
 
-    float pan = *(pans[i]); //float pan = *(pans[drum_sample_index]);
+       float pan = *(pans[i]); //float pan = *(pans[drum_sample_index]);
 
-    vol_sum += a_vols[i];
-    pan_sum += pan;
+       vol_sum += a_vols[i];
+       pan_sum += pan;
 
-    int int_panner_mode = *panner_mode;
+       int int_panner_mode = *panner_mode;
 
-    if (int_panner_mode == PANMODE01)
-      pan_sincos (a_pan_left[i], a_pan_right[i], pan);
-    else
-      if (int_panner_mode == PANMODE02)
-        pan_sqrt (a_pan_left[i], a_pan_right[i], pan);
-    else
-      if (int_panner_mode == PANMODE03)
-        pan_linear0 (a_pan_left[i], a_pan_right[i], pan);
-    else
-      if (int_panner_mode == PANMODE04)
-        pan_linear6 (a_pan_left[i], a_pan_right[i], pan);
-    else
-      if (int_panner_mode == PANMODE05)
-        pan_powsin_45 (a_pan_left[i], a_pan_right[i], pan); //ok
-        else
-          if (int_panner_mode == PANMODE06) // на деле - -4.5
-            pan_powsin_6 (a_pan_left[i], a_pan_right[i], pan);
-    else
-      if (int_panner_mode == PANMODE07) //на деле -4.3
-        pan_sin_1_3 (a_pan_left[i], a_pan_right[i], pan);
-
-  }
+       if (int_panner_mode == PANMODE01)
+           pan_sincos (a_pan_left[i], a_pan_right[i], pan);
+       else
+       if (int_panner_mode == PANMODE02)
+          pan_sqrt (a_pan_left[i], a_pan_right[i], pan);
+       else
+       if (int_panner_mode == PANMODE03)
+           pan_linear0 (a_pan_left[i], a_pan_right[i], pan);
+       else
+       if (int_panner_mode == PANMODE04)
+           pan_linear6 (a_pan_left[i], a_pan_right[i], pan);
+       else
+       if (int_panner_mode == PANMODE05)
+           pan_powsin_45 (a_pan_left[i], a_pan_right[i], pan); //ok
+       else
+       if (int_panner_mode == PANMODE06) // на деле - -4.5
+          pan_powsin_6 (a_pan_left[i], a_pan_right[i], pan);
+       else
+       if (int_panner_mode == PANMODE07) //на деле -4.3
+          pan_sin_1_3 (a_pan_left[i], a_pan_right[i], pan);
+      }
 
   ///////////////////
 
 
   for (const juce::MidiMessageMetadata metadata: midiMessages)
-  {
-    juce::MidiMessage msg = metadata.getMessage();
-
-    bool isNoteOn = msg.isNoteOn();
-    bool isNoteOff = msg.isNoteOff();
-
-    //float velocity = msg.getFloatVelocity();
-    int uvelocity = msg.getVelocity();
-    float velocity = VelocityToLevel (uvelocity);
-
-    if (*ignore_midi_velocity > 0.5)
-      velocity = 1;
-
-    int note_number = msg.getNoteNumber(); //36 starting note
-
-    if (isNoteOn)
-    {
-      int nn = note_number - base_note_number;
-
-      if (int_midimap_mode == MIDIMAPMODE_LABOOH)
-        if (nn < 0 || nn > 35)
-          continue;
-
-      float gn = db2lin (a_vols[nn]);
-
-      CDrumSample *s = 0;
-
-      if (int_midimap_mode == MIDIMAPMODE_FROMKIT && drumkit->has_mapping)
-        s = drumkit->map_samples[note_number];
-      else
-        s = drumkit->a_samples[nn];
-
-      if (! s)
-        continue;
-
-      int safe_sample_pos = metadata.samplePosition > 0 ? metadata.samplePosition : 0;
-      uint64_t event_pos = static_cast<uint64_t>(currentSamplePosition) + static_cast<uint64_t>(safe_sample_pos);
-
-      // Гоняем сидирование по всем 36 слотам на точной позиции события
-      for (size_t i = 0; i < MAX_SAMPLES; i++)
       {
-        CDrumSample *slot = drumkit->a_samples[i];
-        if (! slot)
-          continue;
+       juce::MidiMessage msg = metadata.getMessage();
 
-        uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(i) * 0x9e3779b97f4a7c15ULL;
-        slot->rnd_generator.setSeed (slot_seed);
-        slot->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
-      }
+       bool isNoteOn = msg.isNoteOn();
+       bool isNoteOff = msg.isNoteOff();
+
+       //float velocity = msg.getFloatVelocity();
+       int uvelocity = msg.getVelocity();
+       float velocity = VelocityToLevel (uvelocity);
+
+       if (*ignore_midi_velocity > 0.5)
+          velocity = 1;
+
+       int note_number = msg.getNoteNumber(); //36 starting note
+
+       if (isNoteOn)
+          {
+           int nn = note_number - base_note_number;
+
+           if (int_midimap_mode == MIDIMAPMODE_LABOOH)
+              if (nn < 0 || nn > 35)
+                 continue;
+
+           float gn = db2lin (a_vols[nn]);
+
+           CDrumSample *s = 0;
+
+           if (int_midimap_mode == MIDIMAPMODE_FROMKIT && drumkit->has_mapping)
+              s = drumkit->map_samples[note_number];
+           else
+               s = drumkit->a_samples[nn];
+
+           if (! s)
+              continue;
+
+           int safe_sample_pos = metadata.samplePosition > 0 ? metadata.samplePosition : 0;
+           uint64_t event_pos = static_cast<uint64_t>(currentSamplePosition) + static_cast<uint64_t>(safe_sample_pos);
+
+           // Гоняем сидирование по всем 36 слотам на точной позиции события
+           /*
+           for (size_t i = 0; i < MAX_SAMPLES; i++)
+               {
+                CDrumSample *slot = drumkit->a_samples[i];
+                if (! slot)
+                   continue;
+
+                uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(i) * 0x9e3779b97f4a7c15ULL;
+                slot->rnd_generator.setSeed (slot_seed);
+                slot->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
+               }
+*/
+           uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(nn) * 0x9e3779b97f4a7c15ULL;
+           s->rnd_generator.setSeed (slot_seed);
+           s->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
+
+
 
       // --- ДЕТЕРМИНИРОВАННЫЙ ЛАЙВ-ОЖИВЛЯЖ НА УДАР ---
       if (a_live_amount[nn] > 0.0f)
@@ -1149,10 +1160,10 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
 
   if (num_channels > 0)
-    channel_data [0] = buffer.getWritePointer (0);
+      channel_data [0] = buffer.getWritePointer (0);
 
   if (num_channels > 1)
-    channel_data [1] = buffer.getWritePointer (1);
+      channel_data [1] = buffer.getWritePointer (1);
 
 
   //for each sample out_buf_offs
