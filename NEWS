@@ -1,21 +1,13 @@
-   Drumlabooh 14.1.0
+   Drumlabooh 14.2.0
 
-This is a bugfix release for something I praised in the previous version and ended up messing up - namely, the deterministic randomizer. Well, I have fixed it.
-
-Also fixed large (> 36 instruments) Hydrogen drumkits in the multi-channel version of the plugin.
-
-Polished the website and documentation.
-
-Good job me.
+More fixes for the randomizer, DSP code optimization, and a fixed Windows installer — it now installs the plugin to a more proper path.
 
 Stay tuned,
-
 Peter Semiletov
 
 
-   Drumlabooh 14.1.0
+   Drumlabooh 14.2.0
 
-   Это такой релиз-исправление того, что я сам хвалил в прошлой версии, а в итоге накосячил - речь идет о детерменированном рэндомайзере. Так вот, я его исправил.
-   Также исправлена работа больших (> 36 инструментов) драмкитов формата Hydrogen в многоканальной версии плагина.
-  Наведен лоск на сайт и документацию.
-  Я молодец.
+   Снова исправления рэндомайзера, оптимизация DSP-кода, исправленный инсталлятор под Windows - устанавливает плагин по более правильному пути.
+
+  на связи, Петр Семилетов
