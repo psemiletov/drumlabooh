@@ -127,8 +127,8 @@ constexpr float norm_1_3_db = 0.8609938f; // powf (10.0f, -1.3f / 20.0f)
 inline void pan_sin_1_3 (float &l, float &r, float p) 
 {
  // Вычисление амплитуд для левого и правого каналов
-  float left = std::sinf ((1.0f - p) * MYHALF_PI);
-  float right = std::sinf (p * MYHALF_PI);
+  float left = std::sin ((1.0f - p) * MYHALF_PI);
+  float right = std::sin (p * MYHALF_PI);
 
  // Найдем максимальное значение из амплитуд для нормализации
   float max_amp = std::max (fabs(left), fabs (right));
