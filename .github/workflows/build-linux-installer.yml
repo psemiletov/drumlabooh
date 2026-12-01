@@ -1,0 +1,111 @@
+name: Build Linux Graphical Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      labooh_ver:
+        description: "Drumlabooh version tag (e.g. 14.2.0)"
+        required: true
+        default: "14.2.0"
+      kits_ver:
+        description: "drum_sklad tag (leave empty for latest)"
+        required: false
+        default: ""
+      upload_to_release:
+        description: "Upload installer and .sha256 to the release assets"
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  build-installer:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y makeself unzip curl jq
+
+      - name: Resolve versions
+        id: versions
+        run: |
+          LABOOH_VER="${{ inputs.labooh_ver }}"
+          LABOOH_VER="${LABOOH_VER#v}"
+          [ -n "$LABOOH_VER" ] || { echo "labooh_ver is required" >&2; exit 1; }
+
+          KITS_VER="${{ inputs.kits_ver }}"
+          KITS_VER="${KITS_VER#v}"
+          if [ -z "$KITS_VER" ]; then
+            KITS_VER=$(curl -fsSL "https://api.github.com/repos/psemiletov/drum_sklad/releases/latest" | jq -r '.tag_name // empty')
+            if [ -z "$KITS_VER" ]; then
+              KITS_VER=$(curl -fsSL "https://api.github.com/repos/psemiletov/drum_sklad/tags" | jq -r '.[0].name // empty')
+            fi
+          fi
+          KITS_VER="${KITS_VER#v}"
+          [ -n "$KITS_VER" ] || { echo "Failed to resolve drum_sklad version" >&2; exit 1; }
+
+          echo "labooh_ver=$LABOOH_VER" >> "$GITHUB_OUTPUT"
+          echo "kits_ver=$KITS_VER" >> "$GITHUB_OUTPUT"
+          echo "Building installer for drumlabooh $LABOOH_VER and drum_sklad $KITS_VER"
+
+      - name: Download release artifacts and drum_sklad
+        run: |
+          LABOOH_VER="${{ steps.versions.outputs.labooh_ver }}"
+          KITS_VER="${{ steps.versions.outputs.kits_ver }}"
+          BASE_URL="https://github.com/psemiletov/drumlabooh/releases/download/${LABOOH_VER}"
+
+          mkdir -p payload/archives
+
+          for archive in \
+            "drumlabooh.lv2.zip" \
+            "drumlabooh.vst3.zip" \
+            "drumlabooh-multi.lv2.zip" \
+            "drumlabooh-multi.vst3.zip"; do
+            curl -fL --retry 3 "${BASE_URL}/${archive}" -o "payload/archives/${archive}"
+            unzip -tq "payload/archives/${archive}" >/dev/null
+          done
+
+          curl -fL --retry 3 \
+            "https://github.com/psemiletov/drum_sklad/archive/refs/tags/${KITS_VER}.zip" \
+            -o "payload/archives/drum_sklad.zip"
+          unzip -tq "payload/archives/drum_sklad.zip" >/dev/null
+
+      - name: Package .run installer with makeself
+        run: |
+          LABOOH_VER="${{ steps.versions.outputs.labooh_ver }}"
+          KITS_VER="${{ steps.versions.outputs.kits_ver }}"
+          OUT_NAME="drumlabooh-${LABOOH_VER}-kits-${KITS_VER}-linux-x86_64.run"
+
+          cp installer/install.sh payload/install.sh
+          chmod +x payload/install.sh
+
+          makeself --gzip payload "$OUT_NAME" \
+            "Drumlabooh ${LABOOH_VER} (kits ${KITS_VER})" ./install.sh
+
+          sha256sum "$OUT_NAME" > "${OUT_NAME}.sha256"
+          echo "out_name=$OUT_NAME" >> "$GITHUB_ENV"
+
+      - name: Upload installer to GitHub Release
+        if: inputs.upload_to_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LABOOH_VER="${{ steps.versions.outputs.labooh_ver }}"
+          gh release upload "$LABOOH_VER" \
+            "${{ env.out_name }}" \
+            "${{ env.out_name }}.sha256" \
+            --clobber
+
+      - name: Upload installer workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-installer
+          path: |
+            ${{ env.out_name }}
+            ${{ env.out_name }}.sha256
