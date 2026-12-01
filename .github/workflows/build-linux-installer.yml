@@ -82,9 +82,8 @@ jobs:
           KITS_VER="${{ steps.versions.outputs.kits_ver }}"
           OUT_NAME="drumlabooh-${LABOOH_VER}-kits-${KITS_VER}-linux-x86_64.run"
 
-          cp installer/install.sh payload/install.sh
+          cp .github/workflows/install.sh payload/install.sh
           chmod +x payload/install.sh
-
           makeself --gzip payload "$OUT_NAME" \
             "Drumlabooh ${LABOOH_VER} (kits ${KITS_VER})" ./install.sh
 
