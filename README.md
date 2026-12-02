@@ -32,7 +32,7 @@ For all details, docs and drumkits see the [Drumlabooh site](https://psemiletov.
 
 ## Linux: Quick install
 
-To install/update binaries and kits, use [drumlabooh-net-installer-script.sh](https://github.com/psemiletov/drumlabooh/releases/download/11.1.0/drumlabooh-net-installer-script.sh)
+To install/update binaries and kits, use [drumlabooh-net-installer-script.sh](https://github.com/psemiletov/drumlabooh/releases/download/14.2.0/drumlabooh-net-installer-script.sh)
 
 ## Linux: Build from the source
 
