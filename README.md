@@ -9,15 +9,17 @@ For all details, docs and drumkits see the [Drumlabooh site](https://psemiletov.
 
 * Linux LV2/VSTi, Windows VSTi plugin format
 
-* Supported sample kit formats: Drumlabooh/Drumrox, Hydrogen, SFZ
+* Supported sample drumkit formats: Drumlabooh, Hydrogen, SFZ, and simple directories with samples
+
+* Drumlabooh comes with dozens of drum kits - original ones and built from samples of legendary acoustic drums and vintage drum machines. It delivers sounds for any genre - from darkwave and psytrance to jazz and rock. In addition to samples, Drumlabooh can utilize presets with "formulas" for sound synthesis. All samples are public domain and royalty-free
 
 * Stereo (with built-in mixer) or multi (36 channels) output
 
 * Built-in mixer with Pan, Volume, mute controls and Pan mode option
 
-* FX for each instrument slot: LP, HP resonance filters and Analog knob to make the sound warmer
+* Per-instrument FX: low-pass and high-pass filters. The Analog knob delivers that signature warm tube sound, while the Live knob (requires filters enabled) brings any samples to life, making even a bare-bones drum kit of a few one-shots sound like a real acoustic kit.
 
-* Up to 36 instruments with layers (max 127 layers)
+* Up to 36 instruments with layers (max 128 layers)
 
 * Round Robin and Cycle Random modes for each instrument
 

@@ -1,7 +1,7 @@
 /*
 written at 2023-26 by Peter Semiletov
 this code is the public domain
- */
+*/
 
 #ifndef KITS_H
 #define KITS_H
