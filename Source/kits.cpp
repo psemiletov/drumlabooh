@@ -2637,7 +2637,7 @@ size_t CDrumKit::total_samples_size()
   return result * sizeof (float);    
 }
 
-
+/*
 void CDrumKit::adapt() //used at Adapt button handler
 {
   if (sample_counter == 0)
@@ -2718,6 +2718,136 @@ void CDrumKit::adapt() //used at Adapt button handler
            } 
       }
 }
+*/
+
+
+void CDrumKit::adapt() //used at Adapt button handler
+{
+  if (sample_counter == 0)
+      return;
+
+  if (kit_type != KIT_TYPE_DRUMLABOOH)
+     return;
+
+  if (is_dir_kit)
+      return;
+
+  //  std::cout << "CDrumKit::total_samples_size() - 1\n";
+
+  for (size_t i = 0; i < 36; i++)
+     {
+      CDrumSample *s = a_samples[i];
+
+      if (! s)
+         continue;
+
+      if (s->v_layers.size() == 0)
+         continue;
+
+      for (size_t j = 0; j < s->v_layers.size(); j++)
+          {
+           CDrumLayer *layer = 0;
+           layer = s->v_layers.at(j);
+
+           if (! layer)
+              continue;
+
+           if (! layer->is_formula)
+              if (layer->audio_buffer)
+                 {
+                  juce::File fl (layer->file_name);
+                  fl.deleteFile();
+
+                  //std::cout << "save file: " << s->v_layers[j]->file_name << std::endl;
+                  //std::cout << "samplerate: " << s->v_layers[j]->samplerate << std::endl;
+                  //std::cout << "samples: " << s->v_layers[j]->audio_buffer->getNumSamples() << std::endl;
+
+                  juce::OutputStream *fs = new juce::FileOutputStream (fl); //will be deleted by writer?
+
+                  //if (fs->failedToOpen())
+                       // std::cout << "fs->failedToOpen() " << std::endl;
+
+                 juce::AudioFormatWriter *writer = 0;
+
+                 std::string ext = get_file_ext (layer->file_name);
+                 ext = string_to_lower (ext);
+
+                 if (ext == "wav")
+                    {
+                     #if JUCE_MAJOR_VERSION >= 8
+
+                     std::unique_ptr<juce::OutputStream> stream (fs);
+                     writer = WavAudioFormat().createWriterFor (
+                                                                stream,
+                                                                juce::AudioFormatWriterOptions{}.withSampleRate (layer->samplerate)
+                                                                                                .withNumChannels (1)
+                                                                                                .withBitsPerSample (32)
+                                                                                                .withQualityOptionIndex (0)).release();
+                   #else
+                    writer = WavAudioFormat().createWriterFor (fs, layer->samplerate,
+                                                               1, //channels
+                                                               32,//int bitsPerSample,
+                                                               StringPairArray(),
+                                                               0);
+                  #endif
+                 }
+            else
+            if (ext == "aiff" || ext == "aif")
+               {
+                #if JUCE_MAJOR_VERSION >= 8
+                std::unique_ptr<juce::OutputStream> stream (fs);
+                writer = AiffAudioFormat().createWriterFor (stream,
+                                                            juce::AudioFormatWriterOptions{}.withSampleRate (layer->samplerate)
+                                                                                            .withNumChannels (1)
+                                                                                            .withBitsPerSample (24)
+                                                                                            .withQualityOptionIndex (0)).release();
+                #else
+                writer = AiffAudioFormat().createWriterFor (fs, layer->samplerate,
+                                                            1, //channels
+                                                            24,//int bitsPerSample,
+                                                            StringPairArray(),
+                                                            0);
+               #endif
+              }
+            else
+            if (ext == "flac")
+               {
+                #if JUCE_MAJOR_VERSION >= 8
+                std::unique_ptr<juce::OutputStream> stream (fs);
+                writer = FlacAudioFormat().createWriterFor (stream,
+                                                            juce::AudioFormatWriterOptions{}.withSampleRate (layer->samplerate)
+                                                            .withNumChannels (1)
+                                                            .withBitsPerSample (24)
+                                                            .withQualityOptionIndex (0)).release();
+
+               #else
+               writer = FlacAudioFormat().createWriterFor (fs, layer->samplerate,
+                                                           1, //channels
+                                                           24,//int bitsPerSample,
+                                                           StringPairArray(),
+                                                           0);
+              #endif
+             }
+
+
+         if (! writer)
+            {
+             #if JUCE_MAJOR_VERSION < 8
+             delete fs;  //new
+             #endif
+
+             return;
+            }
+
+          if (! writer->writeFromAudioSampleBuffer (*layer->audio_buffer, 0, layer->audio_buffer->getNumSamples()))
+             std::cout << "NO write!\n";
+
+          delete writer;
+        }
+    }
+  }
+}
+
 
 
 void CDrumKit::print()
@@ -2951,11 +3081,11 @@ void CDrumKitsScanner::scan()
                           }
 
                          
-                          }
-                        
-                     }
-                      
-                }
+                    }
+
+               }
+
+       }
            
 
 
