@@ -675,7 +675,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
           if (timeInSamples.hasValue())
               currentSamplePosition = *timeInSamples; // Используем оператор * для получения значения
            else
-               currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
+               currentSamplePosition = 0;//get_rnd (1, RND_MAX_TWEAK);
          }
      }
 
@@ -684,11 +684,9 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
   //if (currentSamplePosition == 0)
 //      currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
 
-//  if (currentSamplePosition < 0)
-  //    currentSamplePosition = 0;
+  if (currentSamplePosition < 0)
+      currentSamplePosition = 0;
 
-  if (currentSamplePosition <= 0)
-      currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
 
   //////////////////////
   // CACHE ALL ATOMIC PARAMETERS
@@ -748,8 +746,6 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
       else
         s = drumkit->a_samples[nn];
 
-      if (! s)
-        continue;
 
       int safe_sample_pos = metadata.samplePosition > 0 ? metadata.samplePosition : 0;
       uint64_t event_pos = static_cast<uint64_t>(currentSamplePosition) + static_cast<uint64_t>(safe_sample_pos);
@@ -958,7 +954,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
           if (timeInSamples.hasValue())
               currentSamplePosition = *timeInSamples; // Используем оператор * для получения значения
           else
-              currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
+              currentSamplePosition = 0; //get_rnd (1, RND_MAX_TWEAK);
          }
     }
 
@@ -967,11 +963,9 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
   //if (currentSamplePosition == 0)
   //   currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
 
-  //if (currentSamplePosition < 0)
-    // currentSamplePosition = 0;
+  if (currentSamplePosition < 0)
+     currentSamplePosition = 0;
 
-    if (currentSamplePosition <= 0)
-      currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
 
   //////////////////////
   // CACHE ALL ATOMIC PARAMETERS
