@@ -635,25 +635,25 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 {
   //the code block below allows Ardour load kit properly when session rate is ready
   if (fresh_start)
-  {
-    session_samplerate = getSampleRate();
+     {
+      session_samplerate = getSampleRate();
 
-    if (! drumkit_path.empty())
-    {
-      load_kit (drumkit_path);
-      fresh_start = false;
-    }
-  }
+      if (! drumkit_path.empty())
+         {
+          load_kit (drumkit_path);
+          fresh_start = false;
+        }
+     }
 
   int num_channels = buffer.getNumChannels();
 
   if (num_channels < 1)
-    return;
+      return;
 
   int out_buf_length = buffer.getNumSamples();
 
   for (size_t i = 0; i < num_channels; i++)
-    buffer.clear (i, 0, out_buf_length);
+       buffer.clear (i, 0, out_buf_length);
 
   if (! drumkit)
     return;
@@ -666,24 +666,29 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
   int64_t currentSamplePosition = 0;
 
   if (play_head)
-  {
-    auto positionInfo = play_head->getPosition();
-    if (positionInfo)
-    {
-      auto timeInSamples = positionInfo->getTimeInSamples();
-      // Безопасно получить значение, если оно есть, иначе оставить currentSamplePosition как 0:
-      if (timeInSamples.hasValue())
-        currentSamplePosition = *timeInSamples; // Используем оператор * для получения значения
-        else
-          currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
-    }
-  }
+     {
+      auto positionInfo = play_head->getPosition();
+      if (positionInfo)
+         {
+          auto timeInSamples = positionInfo->getTimeInSamples();
+           // Безопасно получить значение, если оно есть, иначе оставить currentSamplePosition как 0:
+          if (timeInSamples.hasValue())
+              currentSamplePosition = *timeInSamples; // Используем оператор * для получения значения
+           else
+               currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
+         }
+     }
 
-  if (currentSamplePosition == 0)
-    currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
 
-  if (currentSamplePosition < 0)
-    currentSamplePosition = 0;
+  //чтобы рандомизация (live_cutoff_multiplier и сиды генераторов) не застывала в одной и той же точке, когда хост не отдаёт позицию воспроизведения или возвращает 0
+  //if (currentSamplePosition == 0)
+//      currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
+
+//  if (currentSamplePosition < 0)
+  //    currentSamplePosition = 0;
+
+  if (currentSamplePosition <= 0)
+      currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
 
   //////////////////////
   // CACHE ALL ATOMIC PARAMETERS
@@ -733,8 +738,8 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
       // nn is index for drumkit->a_samples[nn]
 
       if (int_midimap_mode == MIDIMAPMODE_LABOOH)
-        if (nn < 0 || nn >= 36) // MAX_SAMPLES = 36
-          continue;
+         if (nn < 0 || nn >= 36) // MAX_SAMPLES = 36
+            continue;
 
       CDrumSample *s = 0;
 
@@ -959,11 +964,14 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
 
 
-  if (currentSamplePosition == 0)
-     currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
+  //if (currentSamplePosition == 0)
+  //   currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
 
-  if (currentSamplePosition < 0)
-     currentSamplePosition = 0;
+  //if (currentSamplePosition < 0)
+    // currentSamplePosition = 0;
+
+    if (currentSamplePosition <= 0)
+      currentSamplePosition = get_rnd (1, RND_MAX_TWEAK);
 
   //////////////////////
   // CACHE ALL ATOMIC PARAMETERS
