@@ -84,10 +84,16 @@ inline void pan_sqrt (float &l, float& r, float p)
 
 //linear panner, law: 0 dB
 #define PANMODE03 3
-inline void pan_linear0 (float &l, float& r, float p)
+/*inline void pan_linear0 (float &l, float& r, float p)
 {
   l = 0.5f + (1.0f - p);
   r = 0.5f + p;
+}*/
+
+inline void pan_linear0 (float &l, float &r, float p)
+{
+  l = std::min (1.0f, 2.0f * (1.0f - p));
+  r = std::min (1.0f, 2.0f * p);
 }
 
 
