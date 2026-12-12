@@ -11,6 +11,8 @@ Peter Semiletov, 2023-25
 
 float db_scale;
 
+constexpr float pi_f = 3.14159265358979323846f;
+
 void init_db()
 {
   db_scale = log (10.0) * 0.05;
@@ -21,22 +23,22 @@ void init_db()
 float warmify (float x, float warmth)
 {
   // Проверяем, что "warmth" находится в пределах от 0 до 1
-  warmth = std::min(1.0f, std::max(0.0f, warmth));
+  warmth = std::min (1.0f, std::max(0.0f, warmth));
 
   // Применяем теплое, аналоговое воздействие на сигнал
-  float warm_x = x * (1.0f - warmth) + std::sin(x * M_PI) * warmth;
+  float warm_x = x * (1.0f - warmth) + std::sinf(x * pi_f) * warmth;
 
   // Ограничиваем значения в диапазоне от -1 до 1
-  warm_x = std::min(1.0f, std::max(-1.0f, warm_x));
+  warm_x = std::min (1.0f, std::max (-1.0f, warm_x));
 
   return warm_x;
 }
 
-
+/*
 const float thresholdLevel = pow(10.0f, 18.0f / 20.0f); // Значение, соответствующее +18 дБ
 
 
-float softLimit (float input)
+float hardLimit (float input)
 {
   const float absInput = std::fabs (input);
 
@@ -49,3 +51,4 @@ float softLimit (float input)
 
   return input;
 }
+*/

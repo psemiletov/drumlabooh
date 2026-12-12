@@ -834,8 +834,8 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                    s->untrigger_sample (true);
                 else
                    s->untrigger_sample (false);
-              continue;
-             }
+               continue;
+              }
 
 
            if (l->channel_data)
@@ -856,7 +856,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                    lp[drum_sample_index].set_cutoff (target_cutoff);
                    lp[drum_sample_index].set_resonance (a_lp_reso[drum_sample_index]);
 
-                   fl = softLimit (lp[drum_sample_index].process (fl));
+                   fl = hardLimit (lp[drum_sample_index].process (fl));
                   }
 
                bool hp_on = a_hps[drum_sample_index];
@@ -870,7 +870,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                    hp[drum_sample_index].set_cutoff (target_cutoff);
                    hp[drum_sample_index].set_resonance (a_hp_reso[drum_sample_index]);
 
-                   fl = softLimit (hp[drum_sample_index].process (fl));
+                   fl = hardLimit (hp[drum_sample_index].process (fl));
                   }
         //////
 
@@ -1184,7 +1184,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                   lp[drum_sample_index].set_cutoff (target_cutoff);
                   lp[drum_sample_index].set_resonance (a_lp_reso[drum_sample_index]);
 
-                  fl = softLimit (lp[drum_sample_index].process (fl));
+                  fl = hardLimit (lp[drum_sample_index].process (fl));
                  }
 
              bool hp_on = a_hps[drum_sample_index];
@@ -1198,7 +1198,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                  hp[drum_sample_index].set_cutoff (target_cutoff);
                  hp[drum_sample_index].set_resonance (a_hp_reso[drum_sample_index]);
 
-                 fl = softLimit (hp[drum_sample_index].process (fl));
+                 fl = hardLimit (hp[drum_sample_index].process (fl));
                 }
 
 
