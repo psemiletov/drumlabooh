@@ -1900,11 +1900,14 @@ int CDrumkitsListBoxModel::getNumRows()
 
 void CDrumkitsListBoxModel::paintListBoxItem (int rowNumber, Graphics &g, int width, int height, bool rowIsSelected)
 {
-  if (rowNumber < 0 || rowNumber > (items.size() - 1))
-     return;
- 
   if (items.size() == 0)
-     return;
+    return;
+
+//  if (rowNumber < 0 || rowNumber > (items.size() - 1))
+  //   return;
+  if (rowNumber < 0 || static_cast<size_t>(rowNumber) >= items.size())
+      return;
+ 
     
   if (rowIsSelected)
 	  g.fillAll (Colours::cornflowerblue);

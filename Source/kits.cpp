@@ -428,8 +428,10 @@ void CDrumSample::load_actually()
 
 void CDrumSample::sample_next()
 {
-  if (current_layer < v_layers.size() - 1) 
-      current_layer++;
+ // if (current_layer < v_layers.size() - 1)
+   //   current_layer++;
+  if (static_cast<size_t>(current_layer + 1) < v_layers.size())
+     current_layer++;
 }
 
 
