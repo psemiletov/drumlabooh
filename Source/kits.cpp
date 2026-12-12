@@ -376,7 +376,7 @@ CDrumSample::CDrumSample (int sample_rate)
   active = false;
   robin_counter = -1;
   layer_index_mode = LAYER_INDEX_MODE_VEL;
-  mapped_note = -1;
+  mapped_note = 0;
   mute_group = -1;
   reverse_order_mode = false;
   check_for_synpak = false;
@@ -651,7 +651,11 @@ bool CHydrogenXMLWalker::for_each (pugi::xml_node &node)
 //NEW
   if (node_name == "midiOutNote" && kit->temp_sample)
      {
+       //
+      //kit->temp_sample->mapped_note = txt.as_int();
       kit->temp_sample->mapped_note = txt.as_int();
+      kit->temp_sample->mapped_note = (kit->temp_sample->mapped_note >= 0 && kit->temp_sample->mapped_note < 128) ? kit->temp_sample->mapped_note : 0;
+
       kit->map_samples[kit->temp_sample->mapped_note] = kit->temp_sample;
       kit->has_mapping = true;
      }
@@ -763,7 +767,9 @@ void CDrumKit::load_labooh_xml (const std::string &data)
       if (! item_sample.attribute("note").empty())
       {
         int note = std::stoi (item_sample.attribute ("note").value());
-        map_samples.erase (note);
+       // map_samples.erase (note);
+        if (note >= 0 && note < 128)
+            map_samples[note] = nullptr;
       }
       // Откатываем глобальный счетчик сэмплов назад
 
@@ -785,7 +791,10 @@ void CDrumKit::load_labooh_xml (const std::string &data)
 
     if (! str_note.empty())
     {
+    //  temp_sample->mapped_note = std::stoi (str_note);
       temp_sample->mapped_note = std::stoi (str_note);
+      temp_sample->mapped_note = (temp_sample->mapped_note >= 0 && temp_sample->mapped_note < 128) ? temp_sample->mapped_note : 0;
+
       map_samples[temp_sample->mapped_note] = temp_sample;
       // std::cout << "MIDI note " << v_samples.back()->mapped_note << " is mapped\n";
       has_mapping = true;
@@ -1126,13 +1135,24 @@ void CDrumKit::load_labooh_xml2 (const std::string &data)
                                           if (! item_sample.attribute("note").empty())
                                              {
                                               int note = std::stoi (item_sample.attribute ("note").value());
-                                              map_samples.erase (note);
+                                              //map_samples.erase (note);
+
+                                              if (note >= 0 && note < 128)
+                                                  map_samples[note] = nullptr;
 
                                               // Если после удаления маппингов не осталось —
                                               // сбрасываем флаг, иначе он останется true при пустом map_samples
-                                              if (map_samples.empty())
-                                                has_mapping = false;
 
+                                              has_mapping = false;
+
+                                              for (int i = 0; i < 128; ++i)
+                                                 {
+                                                 if (map_samples[i] != nullptr)
+                                                 {
+                                                   has_mapping = true;
+                                                   break;
+                                                 }
+                                               }
                                              }
                                           // Откатываем глобальный счетчик сэмплов назад
 
@@ -1155,6 +1175,8 @@ void CDrumKit::load_labooh_xml2 (const std::string &data)
        if (! str_note.empty())
           { 
            temp_sample->mapped_note = std::stoi (str_note);
+           temp_sample->mapped_note = (temp_sample->mapped_note >= 0 && temp_sample->mapped_note < 128) ? temp_sample->mapped_note : 0;
+
            map_samples[temp_sample->mapped_note] = temp_sample;
                 // std::cout << "MIDI note " << v_samples.back()->mapped_note << " is mapped\n";
            has_mapping = true;
@@ -1602,6 +1624,7 @@ void CDrumKit::load_txt (const std::string &data)
              if (! str_note.empty())
                 {
                  temp_sample->mapped_note = std::stoi (str_note);
+                 temp_sample->mapped_note = (temp_sample->mapped_note >= 0 && temp_sample->mapped_note < 128) ? temp_sample->mapped_note : 0;
                  map_samples[temp_sample->mapped_note] = temp_sample;
                 // std::cout << "MIDI note " << v_samples.back()->mapped_note << " is mapped\n";
                  has_mapping = true;
@@ -1685,6 +1708,7 @@ void CDrumKit::load_txt (const std::string &data)
                   if (! str_note.empty())
                      {
                       temp_sample->mapped_note = std::stoi (str_note);
+                      temp_sample->mapped_note = (temp_sample->mapped_note >= 0 && temp_sample->mapped_note < 128) ? temp_sample->mapped_note : 0;
                       map_samples[temp_sample->mapped_note] = temp_sample;
                     //  std::cout << "MIDI note " << v_samples.back()->mapped_note << " is mapped\n";
                       has_mapping = true;
@@ -2190,7 +2214,7 @@ void CDrumKit::load_sfz (const std::string &data)
   }
 
 
-  map_samples.clear();
+  //map_samples.clear();
  
   kit_type = KIT_TYPE_SFZ;
   has_mapping = true;  
@@ -2232,13 +2256,17 @@ void CDrumKit::load_sfz (const std::string &data)
            return; // Nothing to commit
 
         // Find existing sample or create a new one
-        if (map_samples.find(key) != map_samples.end())
+
+        if (key < 0 || key >= 128)
+          return;
+
+        if (map_samples[key] != nullptr)
            temp_sample = map_samples[key]; // Get existing sample
         else
             {
              temp_sample = add_sample(sample_counter++);
              temp_sample->mapped_note = key;
-             map_samples.insert({key, temp_sample});
+             map_samples [key] = temp_sample;
             }
 
         // Assign mute group if specified

@@ -7,7 +7,7 @@ this code is the public domain
 #define KITS_H
 
 #include <vector>
-#include <map>
+//#include <map>
 #include <random>
 
 #include <stdint.h>
@@ -190,8 +190,9 @@ public:
   //std::vector <CDrumSample*> v_samples;
   
   CDrumSample* a_samples [36];
+  CDrumSample* map_samples[128] {};
   
-  std::map <int, CDrumSample*> map_samples; //just a map, actual samples are at v_samples
+  //std::map <int, CDrumSample*> map_samples; //just a map, actual samples are at v_samples
   
   std::vector <std::string> v_auto_mute_signatures;
 
