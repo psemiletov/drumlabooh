@@ -1115,36 +1115,35 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
       channel_data [1] = buffer.getWritePointer (1);
 
 
-  //for each sample out_buf_offs
-  for (int out_buf_offs = 0; out_buf_offs < out_buf_length; out_buf_offs++)
-    //for each drum instrument
+
+  for (int drum_sample_index = 0; drum_sample_index < 36; drum_sample_index++)
       {
-       for (int drum_sample_index = 0; drum_sample_index < 36; drum_sample_index++)
+       CDrumSample *s = drumkit->a_samples[drum_sample_index];
+
+       if (! s)
+           continue;
+
+       if (! s->active)
+           continue;
+
+       if (s->current_layer < 0 || static_cast<size_t>(s->current_layer) >= s->v_layers.size())
+          {
+           //std::cout << "bad s->current_layer:" << s->current_layer << "\n";
+           //break;
+           continue;
+          }
+
+       CDrumLayer *l = s->v_layers[s->current_layer];
+       if (! l)
+          {
+           //сбой слоя, идем на следующий слот
+           std::cout << "!l at s->current_layer:" << s->current_layer << "\n";
+           continue;
+          }
+
+
+       for (int out_buf_offs = 0; out_buf_offs < out_buf_length; out_buf_offs++)
            {
-            CDrumSample *s = drumkit->a_samples[drum_sample_index];
-
-            if (! s)
-               continue;
-
-            if (! s->active)
-               continue;
-
-            if (s->current_layer < 0 || static_cast<size_t>(s->current_layer) >= s->v_layers.size())
-               {
-                //std::cout << "bad s->current_layer:" << s->current_layer << "\n";
-               //break;
-                continue;
-               }
-
-            CDrumLayer *l = s->v_layers[s->current_layer];
-
-            if (! l)
-               {
-                std::cout << "!l at s->current_layer:" << s->current_layer << "\n";
-                break;
-               }
-
-
             if (l->sample_offset + 1 == l->length_in_samples)
                {
                 if (s-> layer_index_mode == LAYER_INDEX_MODE_ALT)
@@ -1154,7 +1153,6 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
                 continue;
                }
-
 
            if (a_mutes[drum_sample_index]) //просто не идем дальше, не играем
               {
@@ -1224,13 +1222,16 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
            }
          }
 
+       } //цикл по буферу
+
     if (mix_analog_amount_on)
-      {
-       channel_data[0][out_buf_offs] = warmify (channel_data[0][out_buf_offs], mix_analog_amount);
-       channel_data[1][out_buf_offs] = warmify (channel_data[1][out_buf_offs], mix_analog_amount);
+    for (int out_buf_offs = 0; out_buf_offs < out_buf_length; out_buf_offs++)
+       {
+        channel_data[0][out_buf_offs] = warmify (channel_data[0][out_buf_offs], mix_analog_amount);
+        channel_data[1][out_buf_offs] = warmify (channel_data[1][out_buf_offs], mix_analog_amount);
       }
 
-  }
+
 }
 
 #endif
