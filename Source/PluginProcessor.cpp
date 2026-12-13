@@ -966,6 +966,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
   //float pan_sum = 0.0f;
   //float vol_sum = 0.0f;
 
+  int int_panner_mode = *panner_mode;
 
   for (size_t i = 0; i < 36; i++)
       {
@@ -986,11 +987,6 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
        a_live_amount [i] = *(live_amount[i]);
 
        float pan = *(pans[i]); //float pan = *(pans[drum_sample_index]);
-
-       //vol_sum += a_vols[i];
-       //pan_sum += pan;
-
-       int int_panner_mode = *panner_mode;
 
        if (int_panner_mode == PANMODE01)
            pan_sincos (a_pan_left[i], a_pan_right[i], pan);
@@ -1106,7 +1102,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
          //automute end
         }
-  }
+  } //end of   for (const juce::MidiMessageMetadata metadata: midiMessages)
 
 
   float *channel_data[2]; //output channels
@@ -1202,31 +1198,31 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 }
 
 
-           if (a_analog_on [drum_sample_index])
+            if (a_analog_on [drum_sample_index])
                fl = warmify (fl, a_analog_amount[drum_sample_index]);
 
-        //AFTER DSP
+            //AFTER DSP
 
-        float vol = a_vols [drum_sample_index];
+            float vol = a_vols [drum_sample_index];
 
-        float coef_right = 0.000f;
-        float coef_left = 0.000f;
+            float coef_right = 0.000f;
+            float coef_left = 0.000f;
 
-        if (s->layer_index_mode != LAYER_INDEX_MODE_NOVELOCITY)
-           {
-            coef_right = a_pan_right[drum_sample_index] * vol * s->velocity;
-            coef_left = a_pan_left[drum_sample_index] * vol * s->velocity;
+            if (s->layer_index_mode != LAYER_INDEX_MODE_NOVELOCITY)
+               {
+                coef_right = a_pan_right[drum_sample_index] * vol * s->velocity;
+                coef_left = a_pan_left[drum_sample_index] * vol * s->velocity;
+               }
+            else
+                {
+                 coef_right = a_pan_right[drum_sample_index] * vol;
+                 coef_left = a_pan_left[drum_sample_index] * vol;
+                }
+
+            channel_data[0][out_buf_offs] += fl * coef_left;
+            channel_data[1][out_buf_offs] += fl * coef_right;
            }
-        else
-            {
-             coef_right = a_pan_right[drum_sample_index] * vol;
-             coef_left = a_pan_left[drum_sample_index] * vol;
-            }
-
-        channel_data[0][out_buf_offs] += fl * coef_left;
-        channel_data[1][out_buf_offs] += fl * coef_right;
-       }
-    }
+         }
 
     if (mix_analog_amount_on)
       {

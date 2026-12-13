@@ -164,7 +164,7 @@ inline float hardLimit (float input)
   constexpr float thr = 7.943282f; // 10^(18/20)
 
   if (std::isnan (input))
-    return 0.0f;
+     return 0.0f;
 
   return std::clamp (input, -thr, thr);
 }
