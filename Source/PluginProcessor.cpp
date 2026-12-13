@@ -1166,6 +1166,25 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             hp[drum_sample_index].set_resonance (a_hp_reso[drum_sample_index]);
           }
 
+
+          float vol = a_vols [drum_sample_index];
+
+          float coef_right = 0.000f;
+          float coef_left = 0.000f;
+
+          if (s->layer_index_mode != LAYER_INDEX_MODE_NOVELOCITY)
+          {
+            coef_right = a_pan_right[drum_sample_index] * vol * s->velocity;
+            coef_left = a_pan_left[drum_sample_index] * vol * s->velocity;
+          }
+          else
+          {
+            coef_right = a_pan_right[drum_sample_index] * vol;
+            coef_left = a_pan_left[drum_sample_index] * vol;
+          }
+
+
+
        for (int out_buf_offs = 0; out_buf_offs < out_buf_length; out_buf_offs++)
            {
             if (l->sample_offset + 1 == l->length_in_samples)
@@ -1225,21 +1244,6 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
             //AFTER DSP
 
-            float vol = a_vols [drum_sample_index];
-
-            float coef_right = 0.000f;
-            float coef_left = 0.000f;
-
-            if (s->layer_index_mode != LAYER_INDEX_MODE_NOVELOCITY)
-               {
-                coef_right = a_pan_right[drum_sample_index] * vol * s->velocity;
-                coef_left = a_pan_left[drum_sample_index] * vol * s->velocity;
-               }
-            else
-                {
-                 coef_right = a_pan_right[drum_sample_index] * vol;
-                 coef_left = a_pan_left[drum_sample_index] * vol;
-                }
 
             channel_data[0][out_buf_offs] += fl * coef_left;
             channel_data[1][out_buf_offs] += fl * coef_right;
