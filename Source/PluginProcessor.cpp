@@ -1115,7 +1115,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
       channel_data [1] = buffer.getWritePointer (1);
 
 
-
+  //цикл по слотам
   for (int drum_sample_index = 0; drum_sample_index < 36; drum_sample_index++)
       {
        CDrumSample *s = drumkit->a_samples[drum_sample_index];
@@ -1127,11 +1127,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
            continue;
 
        if (s->current_layer < 0 || static_cast<size_t>(s->current_layer) >= s->v_layers.size())
-          {
-           //std::cout << "bad s->current_layer:" << s->current_layer << "\n";
-           //break;
            continue;
-          }
 
        CDrumLayer *l = s->v_layers[s->current_layer];
        if (! l)
@@ -1141,50 +1137,48 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
            continue;
           }
 
-          bool lp_on = a_lps[drum_sample_index];
+       bool lp_on = a_lps[drum_sample_index];
        bool hp_on = a_hps[drum_sample_index];
 
 
-          if (lp_on)
+       if (lp_on)
           {
-            // Умножаем базовый срез на наш коэффициент
-            float target_cutoff = a_lp_cutoff[drum_sample_index] * s->live_cutoff_multiplier;
-            target_cutoff = juce::jlimit (0.0f, 0.999f, target_cutoff); // защита от выхода за границы
+           // Умножаем базовый срез на наш коэффициент
+           float target_cutoff = a_lp_cutoff[drum_sample_index] * s->live_cutoff_multiplier;
+           target_cutoff = juce::jlimit (0.0f, 0.999f, target_cutoff); // защита от выхода за границы
 
-            lp[drum_sample_index].set_cutoff (target_cutoff);
-            lp[drum_sample_index].set_resonance (a_lp_reso[drum_sample_index]);
+           lp[drum_sample_index].set_cutoff (target_cutoff);
+           lp[drum_sample_index].set_resonance (a_lp_reso[drum_sample_index]);
+         }
+
+       if (hp_on)
+          {
+           // Используем мультипликативный множитель live-модуляции
+           float target_cutoff = a_hp_cutoff[drum_sample_index] * s->live_cutoff_multiplier;
+           target_cutoff = juce::jlimit (0.0f, 0.999f, target_cutoff); // защита от выхода за границы
+
+           hp[drum_sample_index].set_cutoff (target_cutoff);
+           hp[drum_sample_index].set_resonance (a_hp_reso[drum_sample_index]);
           }
 
 
-          if (hp_on)
-          {
-            // Используем мультипликативный множитель live-модуляции
-            float target_cutoff = a_hp_cutoff[drum_sample_index] * s->live_cutoff_multiplier;
-            target_cutoff = juce::jlimit (0.0f, 0.999f, target_cutoff); // защита от выхода за границы
+       float vol = a_vols [drum_sample_index];
+       float coef_right = 0.000f;
+       float coef_left = 0.000f;
 
-            hp[drum_sample_index].set_cutoff (target_cutoff);
-            hp[drum_sample_index].set_resonance (a_hp_reso[drum_sample_index]);
+       if (s->layer_index_mode != LAYER_INDEX_MODE_NOVELOCITY)
+          {
+           coef_right = a_pan_right[drum_sample_index] * vol * s->velocity;
+           coef_left = a_pan_left[drum_sample_index] * vol * s->velocity;
+          }
+       else
+          {
+           coef_right = a_pan_right[drum_sample_index] * vol;
+           coef_left = a_pan_left[drum_sample_index] * vol;
           }
 
 
-          float vol = a_vols [drum_sample_index];
-
-          float coef_right = 0.000f;
-          float coef_left = 0.000f;
-
-          if (s->layer_index_mode != LAYER_INDEX_MODE_NOVELOCITY)
-          {
-            coef_right = a_pan_right[drum_sample_index] * vol * s->velocity;
-            coef_left = a_pan_left[drum_sample_index] * vol * s->velocity;
-          }
-          else
-          {
-            coef_right = a_pan_right[drum_sample_index] * vol;
-            coef_left = a_pan_left[drum_sample_index] * vol;
-          }
-
-
-
+       //цикл по буферу для текущего слота
        for (int out_buf_offs = 0; out_buf_offs < out_buf_length; out_buf_offs++)
            {
             if (l->sample_offset + 1 == l->length_in_samples)
@@ -1194,7 +1188,8 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 else
                     s->untrigger_sample (false);
 
-                continue; //FIXME или break чтобы не крутилось вхолостую
+              //  continue; //было
+                 break;
                }
 
            if (a_mutes[drum_sample_index]) //просто не идем дальше, не играем
@@ -1208,49 +1203,26 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
           if (! l->channel_data)
              continue;
 
-              float fl = l->channel_data[l->sample_offset++];
+          float fl = l->channel_data[l->sample_offset++];
 
-              //DSP
+          //DSP
 
-              if (lp_on)
-                 {
-                  // Умножаем базовый срез на наш коэффициент
-                 // float target_cutoff = a_lp_cutoff[drum_sample_index] * s->live_cutoff_multiplier;
-//                  target_cutoff = juce::jlimit (0.0f, 0.999f, target_cutoff); // защита от выхода за границы
+          if (lp_on)
+             fl = hardLimit (lp[drum_sample_index].process (fl));
 
-  //                lp[drum_sample_index].set_cutoff (target_cutoff);
-    //              lp[drum_sample_index].set_resonance (a_lp_reso[drum_sample_index]);
+          if (hp_on)
+             fl = hardLimit (hp[drum_sample_index].process (fl));
 
-                  fl = hardLimit (lp[drum_sample_index].process (fl));
-                 }
-
-           //  bool hp_on = a_hps[drum_sample_index];
-
-             if (hp_on)
-                {
-                 // Используем мультипликативный множитель live-модуляции
-          //       float target_cutoff = a_hp_cutoff[drum_sample_index] * s->live_cutoff_multiplier;
-            //     target_cutoff = juce::jlimit (0.0f, 0.999f, target_cutoff); // защита от выхода за границы
-
-              //   hp[drum_sample_index].set_cutoff (target_cutoff);
-              //   hp[drum_sample_index].set_resonance (a_hp_reso[drum_sample_index]);
-
-                 fl = hardLimit (hp[drum_sample_index].process (fl));
-                }
-
-
-            if (a_analog_on [drum_sample_index])
-               fl = warmify (fl, a_analog_amount[drum_sample_index]);
+          if (a_analog_on [drum_sample_index])
+             fl = warmify (fl, a_analog_amount[drum_sample_index]);
 
             //AFTER DSP
 
-
-            channel_data[0][out_buf_offs] += fl * coef_left;
-            channel_data[1][out_buf_offs] += fl * coef_right;
-
+          channel_data[0][out_buf_offs] += fl * coef_left;
+          channel_data[1][out_buf_offs] += fl * coef_right;
          }
 
-       } //цикл по буферу
+       } //конец цикла по буферу
 
     if (mix_analog_amount_on)
     for (int out_buf_offs = 0; out_buf_offs < out_buf_length; out_buf_offs++)
