@@ -745,16 +745,19 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         int safe_sample_pos = metadata.samplePosition > 0 ? metadata.samplePosition : 0;
         uint64_t event_pos = static_cast<uint64_t>(currentSamplePosition) + static_cast<uint64_t>(safe_sample_pos);
 
-        uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(nn) * 0x9e3779b97f4a7c15ULL;
+        uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(s->slot_index) * 0x9e3779b97f4a7c15ULL;
         s->rnd_generator.setSeed (slot_seed);
         s->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
 
         // --- ДОБАВЛЯЕМ РАСЧЕТ LIVE СЮДА (на каждый удар) ---
-        if (nn >= 0 && nn < 36 && a_live_amount[nn] > 0.0f)
+       //if (nn >= 0 && nn < 36 && a_live_amount[s->slot_index] > 0.0f)
+     //   if (s->slot_index >= 0 && s->slot_index < MAX_SAMPLES && a_live_amount[s->slot_index] > 0.0f)
+        if (a_live_amount[s->slot_index] > 0.0f)
+
            {
             long long rnd_val = s->dsp_rnd_generator.next (-1000, 1000);
             float rnd_normalized = (float) rnd_val / 1000.0f; // от -1.0 до 1.0
-            float depth = 0.7f * a_live_amount[nn];
+            float depth = 0.7f * a_live_amount[s->slot_index];
             s->live_cutoff_multiplier = 1.0f + (rnd_normalized * depth);
            }
        else
@@ -1058,20 +1061,18 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
            int safe_sample_pos = metadata.samplePosition > 0 ? metadata.samplePosition : 0;
            uint64_t event_pos = static_cast<uint64_t>(currentSamplePosition) + static_cast<uint64_t>(safe_sample_pos);
 
-           uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(nn) * 0x9e3779b97f4a7c15ULL;
+           uint64_t slot_seed = event_pos + static_cast<uint64_t>(randomizer_seed) + static_cast<uint64_t>(s->slot_index) * 0x9e3779b97f4a7c15ULL;
            s->rnd_generator.setSeed (slot_seed);
            s->dsp_rnd_generator.setSeed (slot_seed + 0x9e3779b97f4a7c15ULL);
 
-
-
            // --- ДЕТЕРМИНИРОВАННЫЙ ЛАЙВ-ОЖИВЛЯЖ НА УДАР ---
-           if (a_live_amount[nn] > 0.0f)
+           if (a_live_amount[s->slot_index] > 0.0f)
               {
                long long rnd_val = s->dsp_rnd_generator.next (-1000, 1000);
                float rnd_normalized = (float) rnd_val / 1000.0f; // от -1.0 до 1.0
 
                // Максимальный размах отклонения (например, ±30% от текущего значения, масштабированный ручкой live)
-               float depth = 0.7f * a_live_amount[nn];
+               float depth = 0.7f * a_live_amount[s->slot_index];
                // Сохраняем мультипликативный множитель (вокруг 1.0, например от 0.7 до 1.3)
                s->live_cutoff_multiplier = 1.0f + (rnd_normalized * depth);
               }

@@ -96,6 +96,8 @@ class CDrumSample
 {
 public:
 
+  int slot_index = -1; // позиция в CDrumKit::a_samples, -1 если не назначена
+
   std::string name; //sample name, for example "Bass Drum"
   int id; //Hydrogen's. For what? 
   

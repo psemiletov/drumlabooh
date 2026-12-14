@@ -2626,6 +2626,8 @@ CDrumSample* CDrumKit::add_sample (size_t index)
   //std::cout << "CDrumKit::add_sample()\n";
   CDrumSample *s  = new CDrumSample (samplerate);
   //v_samples.push_back (s);
+  s->slot_index = (int) index;
+
   a_samples [index] = s;
   return s;
 }
@@ -3302,7 +3304,8 @@ CDrumSample* CDrumKit::load_sample_to_index (size_t index, const std::string &fn
               }   
          }    
     }
-        
+
+  s->slot_index = (int) index;
   a_samples[index] = s;
 
   //  std::cout << "CDrumKit::load_sample_to_index - end" << std::endl;
