@@ -820,6 +820,10 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
           continue;
 
 
+        if (! l->channel_data)
+          continue;
+
+
        bool lp_on = a_lps[drum_sample_index];
        if (lp_on)
        {
@@ -860,12 +864,6 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                break;
                //continue;
              }
-
-
-
-
-           if (! l->channel_data)
-              continue;
 
                //fl is "float left" - left channel because our source sound is mono
                float fl = l->channel_data[l->sample_offset++];
