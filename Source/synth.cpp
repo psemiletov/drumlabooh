@@ -2462,6 +2462,246 @@ juce::AudioBuffer<float>* render_goasnare(const std::string& formula_str, int sa
 }
 
 
+juce::AudioBuffer<float>* render_indian_modal(const std::string& formula_str, int samplerate)
+{
+    if (samplerate <= 0)
+        samplerate = 48000;
+
+    float base_freq    = 70.0f;
+    float glide_semis  = 4.0f;
+    float glide_decay  = 0.14f;
+    float decay        = 0.42f;
+    float spread       = 1.00f;
+    float q            = 14.0f;
+    float click_amt    = 0.65f;
+    float noise_amt    = 0.35f;
+    float drive        = 1.35f;
+
+    std::map<std::string, float> p = parse_synth_params(formula_str);
+    if (p.count("freq"))        base_freq   = p["freq"];
+    if (p.count("glide"))       glide_semis = p["glide"];
+    if (p.count("glide_decay")) glide_decay = p["glide_decay"];
+    if (p.count("decay"))       decay       = p["decay"];
+    if (p.count("spread"))      spread      = p["spread"];
+    if (p.count("q"))           q           = p["q"];
+    if (p.count("click"))       click_amt   = p["click"];
+    if (p.count("noise"))       noise_amt   = p["noise"];
+    if (p.count("drive"))       drive       = p["drive"];
+
+    base_freq   = std::clamp(base_freq, 25.0f, 1200.0f);
+    decay       = std::clamp(decay, 0.03f, 3.0f);
+    glide_decay = std::clamp(glide_decay, 0.005f, 2.0f);
+    q           = std::clamp(q, 2.0f, 60.0f);
+
+    const float total_time = std::max(decay, glide_decay);
+    int num_samples = static_cast<int>(samplerate * (total_time * 1.15f));
+    if (num_samples < 128)
+        num_samples = 128;
+
+    auto* buffer = new juce::AudioBuffer<float>(1, num_samples);
+    float* data = buffer->getWritePointer(0);
+
+    // Cytomic TPT SVF для каждой моды
+    struct TptSvf {
+        float ic1eq = 0.0f;
+        float ic2eq = 0.0f;
+
+        float processBandpass(float v0, float g, float k) {
+            const float a1 = 1.0f / (1.0f + g * (g + k));
+            const float a2 = g * a1;
+            const float a3 = g * a2;
+
+            const float v3 = v0 - ic2eq;
+            const float v1 = a1 * ic1eq + a2 * v3;
+            const float v2 = ic2eq + a2 * ic1eq + a3 * v3;
+
+            ic1eq = 2.0f * v1 - ic1eq;
+            ic2eq = 2.0f * v2 - ic2eq;
+            return v1; // Нормированный полосовой выход (gain = 1 на f0)
+        }
+    };
+
+    constexpr int kModes = 6;
+    // Спектр мембраны со сьяхи (почти гармонический, с лёгкой негармоничностью)
+    const float base_ratios[kModes]  = { 1.00f, 1.98f, 2.95f, 3.91f, 4.94f, 6.08f };
+    const float mode_weights[kModes] = { 1.35f, 0.72f, 0.45f, 0.28f, 0.16f, 0.09f };
+    const float decay_scales[kModes] = { 1.00f, 0.55f, 0.34f, 0.22f, 0.14f, 0.09f };
+
+    float ratios[kModes];
+    float mode_env[kModes];
+    float mode_decay_factor[kModes];
+    float mode_q[kModes];
+    TptSvf filters[kModes];
+
+    const float sr = static_cast<float>(samplerate);
+    const float dt = 1.0f / sr;
+    const float glide_decay_factor = std::exp(-dt / glide_decay);
+    float glide_env = 1.0f;
+
+    for (int m = 0; m < kModes; ++m)
+    {
+        ratios[m] = (m == 0) ? 1.0f : (1.0f + (base_ratios[m] - 1.0f) * spread);
+        mode_env[m] = 1.0f;
+
+        const float m_decay = std::max(0.012f, decay * decay_scales[m]);
+        mode_decay_factor[m] = std::exp(-dt / m_decay);
+
+        // Согласуем добротность резонатора со временем затухания моды,
+        // чтобы резонанс естественно звенел весь заданный decay
+        const float f_nom = base_freq * ratios[m];
+        const float target_q = kPi * f_nom * (m_decay * 0.65f);
+        mode_q[m] = std::clamp(std::max(q * (m == 0 ? 1.2f : 0.85f), target_q), 3.0f, 95.0f);
+    }
+
+    uint32_t noise_state = 0x13579BDFu;
+    const int click_samples = std::max(1, static_cast<int>(sr * 0.0020f));
+    const int noise_samples = std::max(1, static_cast<int>(sr * 0.0140f));
+
+    // Однополюсный LPF для возбудителя (смягчает щелчок на низких басовых пресетах)
+    const float exc_cutoff = std::clamp(base_freq * 14.0f, 600.0f, 5500.0f);
+    const float exc_rc = 1.0f / (kTwoPi * exc_cutoff);
+    const float exc_alpha = dt / (exc_rc + dt);
+    float exc_lpf = 0.0f;
+
+    const float max_freq = sr * 0.45f;
+
+    for (int i = 0; i < num_samples; ++i)
+    {
+        float raw_exciter = 0.0f;
+        if (i < click_samples)
+        {
+            // Полусинусный импульс удара пальца/основания ладони
+            const float phase = static_cast<float>(i) / static_cast<float>(click_samples);
+            raw_exciter += std::sin(phase * kPi) * click_amt * 2.2f;
+        }
+        if (i < noise_samples)
+        {
+            const float n_env = std::pow(1.0f - static_cast<float>(i) / static_cast<float>(noise_samples), 1.5f);
+            raw_exciter += get_deterministic_noise(noise_state) * noise_amt * n_env * 1.4f;
+        }
+
+        exc_lpf += exc_alpha * (raw_exciter - exc_lpf);
+
+        // Глиссандо питча с лёгким начальным провалом/подъёмом (характерно для бая)
+        const float pitch_mult = std::pow(2.0f, (glide_semis * glide_env) / 12.0f);
+        glide_env *= glide_decay_factor;
+
+        float sum = 0.0f;
+        for (int m = 0; m < kModes; ++m)
+        {
+            const float f0 = std::clamp(base_freq * ratios[m] * pitch_mult, 20.0f, max_freq);
+            const float g = std::tan(kPi * f0 * dt);
+            const float k = 1.0f / mode_q[m];
+
+            const float mode_out = filters[m].processBandpass(exc_lpf, g, k);
+            sum += mode_out * mode_weights[m] * mode_env[m];
+            mode_env[m] *= mode_decay_factor[m];
+        }
+
+        float sample = std::tanh(sum * drive);
+        if (!std::isfinite(sample))
+            sample = 0.0f;
+
+        data[i] = sample;
+    }
+
+    apply_buffer_fadeout(buffer, samplerate, 0.004f);
+    return buffer;
+}
+
+juce::AudioBuffer<float>* render_indian_fm(const std::string& formula_str, int samplerate)
+{
+    if (samplerate <= 0)
+        samplerate = 48000;
+
+    float carrier_freq = 77.0f;
+    float mod_ratio    = 2.00f;
+    float fm_start     = 3.2f;
+    float fm_end       = 0.18f;
+    float fm_decay     = 0.020f;
+    float pitch_semis  = 3.8f;
+    float pitch_decay  = 0.130f;
+    float decay        = 0.375f;
+    float sub_mix      = 0.40f;
+    float drive        = 1.18f;
+
+    std::map<std::string, float> p = parse_synth_params(formula_str);
+    if (p.count("freq"))        carrier_freq = p["freq"];
+    if (p.count("ratio"))       mod_ratio    = p["ratio"];
+    if (p.count("fm_start"))    fm_start     = p["fm_start"];
+    if (p.count("fm_end"))      fm_end       = p["fm_end"];
+    if (p.count("fm_decay"))    fm_decay     = p["fm_decay"];
+    if (p.count("glide"))       pitch_semis  = p["glide"];
+    if (p.count("glide_decay")) pitch_decay  = p["glide_decay"];
+    if (p.count("decay"))       decay        = p["decay"];
+    if (p.count("sub"))         sub_mix      = p["sub"];
+    if (p.count("drive"))       drive        = p["drive"];
+
+    if (carrier_freq < 20.0f) carrier_freq = 20.0f;
+    if (decay < 0.02f)        decay = 0.02f;
+    if (pitch_decay < 0.005f) pitch_decay = 0.005f;
+    if (fm_decay < 0.002f)    fm_decay = 0.002f;
+    sub_mix = std::clamp(sub_mix, 0.0f, 1.0f);
+
+    int num_samples = static_cast<int>(samplerate * (decay * 1.15f));
+    if (num_samples < 100)
+        num_samples = 100;
+
+    auto* buffer = new juce::AudioBuffer<float>(1, num_samples);
+    float* data = buffer->getWritePointer(0);
+
+    double carrier_phase = 0.0;
+    double mod_phase = 0.0;
+
+    const float dt = 1.0f / static_cast<float>(samplerate);
+    const double two_pi_dt = static_cast<double>(kTwoPi) * static_cast<double>(dt);
+
+    const float amp_decay_factor   = std::exp(-dt / decay);
+    const float pitch_decay_factor = std::exp(-dt / pitch_decay);
+    const float fm_decay_factor    = std::exp(-dt / fm_decay);
+
+    float amp_env   = 1.0f;
+    float pitch_env = 1.0f;
+    float fm_env    = 1.0f;
+
+    for (int i = 0; i < num_samples; ++i)
+    {
+        const float pitch_mult = std::pow(2.0f, (pitch_semis * pitch_env) / 12.0f);
+        const float cur_carrier_freq = carrier_freq * pitch_mult;
+        const float cur_mod_freq = cur_carrier_freq * mod_ratio;
+
+        const float fm_index = fm_end + (fm_start - fm_end) * fm_env;
+        const float mod_sig = std::sin(static_cast<float>(mod_phase)) * fm_index;
+
+        const float carrier_sig = std::sin(static_cast<float>(carrier_phase) + mod_sig);
+        const float sub_sig = std::sin(static_cast<float>(carrier_phase));
+
+        float sample = ((1.0f - sub_mix) * carrier_sig + sub_mix * sub_sig) * amp_env;
+        if (drive > 1.0f)
+            sample = std::tanh(sample * drive);
+
+        if (!std::isfinite(sample))
+            sample = 0.0f;
+        data[i] = sample;
+
+        carrier_phase += two_pi_dt * static_cast<double>(cur_carrier_freq);
+        if (carrier_phase >= kTwoPi)
+            carrier_phase = std::fmod(carrier_phase, kTwoPi);
+
+        mod_phase += two_pi_dt * static_cast<double>(cur_mod_freq);
+        if (mod_phase >= kTwoPi)
+            mod_phase = std::fmod(mod_phase, kTwoPi);
+
+        amp_env   *= amp_decay_factor;
+        pitch_env *= pitch_decay_factor;
+        fm_env    *= fm_decay_factor;
+    }
+
+    apply_buffer_fadeout(buffer, samplerate, 0.003f);
+    return buffer;
+}
+
+
 juce::AudioBuffer<float>* render_synth_sample(const std::string& filename, int session_samplerate, bool is_filename)
 {
     std::string formula_str;
@@ -2539,6 +2779,13 @@ juce::AudioBuffer<float>* render_synth_sample(const std::string& filename, int s
 
     if (formula_str.rfind("fart(", 0) == 0)
         return render_fart(formula_str, session_samplerate);
+
+    if (formula_str.rfind("indian_modal(", 0) == 0)
+        return render_indian_modal(formula_str, session_samplerate);
+
+    if (formula_str.rfind("indian_fm(", 0) == 0)
+        return render_indian_fm(formula_str, session_samplerate);
+
 
     return nullptr;
 }
