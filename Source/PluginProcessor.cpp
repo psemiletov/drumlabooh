@@ -601,7 +601,7 @@ bool CAudioProcessor::load_kit (const std::string &fullpath)
         
        lp[i].reset();
        hp[i].reset();
-       hp[i].mode = FILTER_MODE_HIGHPASS;
+//       hp[i].mode = FILTER_MODE_HIGHPASS;
     //   hp[i].reset(); //FIXME зачем в третий раз??
       }
 

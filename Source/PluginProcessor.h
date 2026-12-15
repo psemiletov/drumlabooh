@@ -103,8 +103,8 @@ public:
 
   //Filters
 
-  CResoFilter lp[36];
-  CResoFilter hp[36];
+  CResoFilterLP lp[36];
+  CResoFilterHP hp[36];
 
   //float live_cutoff_offsets[36] = {0.0f};
 
