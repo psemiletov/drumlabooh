@@ -10,6 +10,9 @@ this code is the public domain
 #include <vector>
 
 
+#include <charconv>
+#include <string_view>
+
 //for FastDeterministicRNG
 #include <cstdint>
 #include <algorithm>
@@ -117,6 +120,27 @@ std::string get_last_part (const std::string &path);
 void string_save_to_file (const std::string &fname, const std::string &s);
 std::string trim (const std::string &str);
 size_t string_to_file_size (const std::string &val);
+
+
+inline int safe_stoi (std::string_view str, int default_val = 0) noexcept
+{
+    while (! str.empty() && std::isspace (static_cast<unsigned char>(str.front())))
+        str.remove_prefix (1);
+
+    while (! str.empty() && std::isspace (static_cast<unsigned char>(str.back())))
+        str.remove_suffix (1);
+
+    if (str.empty())
+        return default_val;
+
+    int value = default_val;
+    auto [ptr, ec] = std::from_chars (str.data(), str.data() + str.size(), value);
+
+    if (ec != std::errc{} || ptr != str.data() + str.size())
+        return default_val;
+
+        return value;
+}
 
 
 #if !defined(_WIN32) || !defined(_WIN64)

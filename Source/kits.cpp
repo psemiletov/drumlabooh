@@ -719,7 +719,7 @@ void CDrumKit::load_labooh_xml (const std::string &data)
   // std::cout << "void CDrumKit::load_labooh_xml (const std::string &data)\n";
 
   if (data.empty())
-    return;
+     return;
 
   size_t sep_pos = kit_dir.rfind (DIR_SEPARATOR);
   kit_name = kit_dir.substr (sep_pos + 1);
@@ -734,7 +734,7 @@ void CDrumKit::load_labooh_xml (const std::string &data)
   pugi::xml_parse_result result = doc.load_buffer (data.c_str(), data.size());
 
   if (! result)
-    return;
+      return;
 
   pugi::xml_node samples = doc.child ("root");
 
@@ -744,70 +744,69 @@ void CDrumKit::load_labooh_xml (const std::string &data)
 
 
   for (pugi::xml_node item_sample = samples.first_child(); item_sample; item_sample = item_sample.next_sibling())
-  {
+      {
     // std::cout << item_sample.text().as_string() << std::endl;
 
-    if (sample_counter == MAX_SAMPLES) //WE DON'T LOAD MORE THAN 36 SAMPLES
-      break;
+      if (sample_counter == MAX_SAMPLES) //WE DON'T LOAD MORE THAN 36 SAMPLES
+         break;
 
     //load samples
 
-    std::string fname = item_sample.text().as_string(); //file name[s]
+      std::string fname = item_sample.text().as_string(); //file name[s]
 
-    fname = trim (fname);
+      fname = trim (fname);
 
-    if (fname.empty())
-      continue;
+      if (fname.empty())
+         continue;
     //////
 
     //std::cout << "item_sample " << item_sample.attribute("Filename").value() << "\n";
-    temp_sample = add_sample (sample_counter++);
+      temp_sample = add_sample (sample_counter++);
 
-    auto cancel_sample_loading = [&]()
-    {
-      // Удаляем маппинг ноты, если он успел прописаться
-      if (! item_sample.attribute("note").empty())
-      {
-        int note = std::stoi (item_sample.attribute ("note").value());
-       // map_samples.erase (note);
-        if (note >= 0 && note < 128)
-            map_samples[note] = nullptr;
-      }
-      // Откатываем глобальный счетчик сэмплов назад
+      auto cancel_sample_loading = [&]()
+          {
+           // Удаляем маппинг ноты, если он успел прописаться
+           if (! item_sample.attribute("note").empty())
+              {
+               int note = std::stoi (item_sample.attribute ("note").value());
+               // map_samples.erase (note);
+               if (note >= 0 && note < 128)
+                  map_samples[note] = nullptr;
+              }
+           // Откатываем глобальный счетчик сэмплов назад
 
-      sample_counter--;
-      // Зануляем указатель в массиве, чтобы setup_auto_mute и другие методы туда не совались
-      a_samples[sample_counter] = nullptr;
-      // Удаляем объект из памяти (если add_sample выделяет его через new)
-      delete temp_sample;
-      temp_sample = nullptr;
-    };
+          sample_counter--;
+          // Зануляем указатель в массиве, чтобы setup_auto_mute и другие методы туда не совались
+          a_samples[sample_counter] = nullptr;
+          // Удаляем объект из памяти (если add_sample выделяет его через new)
+          delete temp_sample;
+          temp_sample = nullptr;
+         };
 
 
     //read params
 
-    temp_sample->name = item_sample.attribute ("name").value();
-    std::string str_note = item_sample.attribute ("note").value();
-
+      temp_sample->name = item_sample.attribute ("name").value();
+      std::string str_note = item_sample.attribute ("note").value();
     //  std::cout << "DEBUG: Assigned name to sample = [" << temp_sample->name << "]" << std::endl;
 
-    if (! str_note.empty())
-    {
-    //  temp_sample->mapped_note = std::stoi (str_note);
-      temp_sample->mapped_note = std::stoi (str_note);
-      temp_sample->mapped_note = (temp_sample->mapped_note >= 0 && temp_sample->mapped_note < 128) ? temp_sample->mapped_note : 0;
+      if (! str_note.empty())
+         {
+      //  temp_sample->mapped_note = std::stoi (str_note);
+          temp_sample->mapped_note = std::stoi (str_note);
+          temp_sample->mapped_note = (temp_sample->mapped_note >= 0 && temp_sample->mapped_note < 128) ? temp_sample->mapped_note : 0;
 
-      map_samples[temp_sample->mapped_note] = temp_sample;
+          map_samples[temp_sample->mapped_note] = temp_sample;
       // std::cout << "MIDI note " << v_samples.back()->mapped_note << " is mapped\n";
-      has_mapping = true;
-    }
+          has_mapping = true;
+         }
 
-    std::string str_mute_group = item_sample.attribute ("mute_group").value();
-    if (! str_mute_group.empty())
-    {
-      temp_sample->mute_group = std::stoi (str_mute_group);
-      mute_groups_auto = false;
-    }
+      std::string str_mute_group = item_sample.attribute ("mute_group").value();
+      if (! str_mute_group.empty())
+         {
+          temp_sample->mute_group = std::stoi (str_mute_group);
+          mute_groups_auto = false;
+         }
 
 
     std::string layer_index_mode = item_sample.attribute ("layer_index_mode").value();
