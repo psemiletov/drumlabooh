@@ -67,12 +67,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout CAudioProcessor::createParam
 
 #endif
 
-  layout.add (std::make_unique<juce::AudioParameterFloat> ("ignore_midi_velocity",      // parameterID
-                                                           "ignore_midi_velocity",     // parameter name
-                                                           0, 1, 0));
+ // layout.add (std::make_unique<juce::AudioParameterFloat> ("ignore_midi_velocity",      // parameterID
+   //                                                        "ignore_midi_velocity",     // parameter name
+     //                                                      0, 1, 0));
 
-
-
+  layout.add (std::make_unique<juce::AudioParameterFloat> ("velocity_sensitivity",
+                                                           "velocity_sensitivity",
+                                                           juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f),
+                                                           1.0f));
   for (size_t i = 0; i < 36; i++)
       {
         
@@ -238,7 +240,8 @@ CAudioProcessor::CAudioProcessor()
       }
 
   //panner_mode = parameters.getRawParameterValue ("panner_mode");
-  ignore_midi_velocity = parameters.getRawParameterValue ("ignore_midi_velocity");
+  //ignore_midi_velocity = parameters.getRawParameterValue ("ignore_midi_velocity");
+  velocity_sensitivity = parameters.getRawParameterValue ("velocity_sensitivity");
   global_analog_on = parameters.getRawParameterValue ("global_analog_on");
   global_analog_amount = parameters.getRawParameterValue ("global_analog_amount");
   midimap_mode = parameters.getRawParameterValue ("midimap_mode");
@@ -294,7 +297,8 @@ CAudioProcessor::CAudioProcessor()
      
       
   panner_mode = parameters.getRawParameterValue ("panner_mode");
-  ignore_midi_velocity = parameters.getRawParameterValue ("ignore_midi_velocity");
+  //ignore_midi_velocity = parameters.getRawParameterValue ("ignore_midi_velocity");
+  velocity_sensitivity = parameters.getRawParameterValue ("velocity_sensitivity");
   
   global_analog_on = parameters.getRawParameterValue ("global_analog_on");
   global_analog_amount = parameters.getRawParameterValue ("global_analog_amount");
@@ -654,6 +658,8 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     return;
 
 
+  float vel_sens = *velocity_sensitivity;
+
   AudioPlayHead *play_head = getPlayHead();
   int64_t currentSamplePosition = 0;
 
@@ -714,16 +720,19 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     bool isNoteOn = msg.isNoteOn();
     bool isNoteOff = msg.isNoteOff();
 
-    int uvelocity = msg.getVelocity();
-    float velocity = VelocityToLevel (uvelocity);
+  //  int uvelocity = msg.getVelocity();
+   // float velocity = VelocityToLevel (uvelocity);
 
-    if (*ignore_midi_velocity > 0.5)
-       velocity = 1;
+ //   if (*ignore_midi_velocity > 0.5)
+   //    velocity = 1;
 
     int note_number = msg.getNoteNumber();
 
     if (isNoteOn)
        {
+         int uvelocity = msg.getVelocity();
+         float velocity = VelocityToLevel (uvelocity);
+
         int nn = note_number - base_note_number; //base_note_number = 36 by default
         // nn is index for drumkit->a_samples[nn]
 
@@ -817,6 +826,8 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (s->current_layer < 0 || static_cast<size_t>(s->current_layer) >= s->v_layers.size())
           continue;
 
+
+
         CDrumLayer *l = s->v_layers.at (s->current_layer);
 
         if (! l)
@@ -826,6 +837,8 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (! l->channel_data)
           continue;
 
+
+        float vel_gain = 1.0f - vel_sens * (1.0f - s->velocity);
 
        bool lp_on = a_lps[drum_sample_index];
        if (lp_on)
@@ -889,7 +902,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                   fl = warmify (fl, a_analog_amount[drum_sample_index]);
 
                if (s->layer_index_mode != LAYER_INDEX_MODE_NOVELOCITY)
-                 fl *= s->velocity;
+                 fl *= vel_gain;
 
                if (drum_sample_index < num_channels)  //новое
                   channel_data[drum_sample_index][out_buf_offs] = fl;
@@ -935,6 +948,8 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
   if (drumkit->sample_counter == 0)
       return;
+
+  float vel_sens = *velocity_sensitivity;
 
 
   AudioPlayHead* play_head = getPlayHead();
@@ -1029,17 +1044,19 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
        bool isNoteOn = msg.isNoteOn();
        bool isNoteOff = msg.isNoteOff();
 
-       //float velocity = msg.getFloatVelocity();
-       int uvelocity = msg.getVelocity();
-       float velocity = VelocityToLevel (uvelocity);
+//       int uvelocity = msg.getVelocity();
+  //     float velocity = VelocityToLevel (uvelocity);
 
-       if (*ignore_midi_velocity > 0.5)
-          velocity = 1;
+    //   if (*ignore_midi_velocity > 0.5)
+      //    velocity = 1;
 
        int note_number = msg.getNoteNumber(); //36 starting note
 
        if (isNoteOn)
           {
+           int uvelocity = msg.getVelocity();
+           float velocity = VelocityToLevel (uvelocity);
+
            int nn = note_number - base_note_number;
 
            if (int_midimap_mode == MIDIMAPMODE_LABOOH)
@@ -1173,10 +1190,13 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
        float coef_right = 0.000f;
        float coef_left = 0.000f;
 
+       float vel_gain = 1.0f - vel_sens * (1.0f - s->velocity);
+
+
        if (s->layer_index_mode != LAYER_INDEX_MODE_NOVELOCITY)
           {
-           coef_right = a_pan_right[drum_sample_index] * vol * s->velocity;
-           coef_left = a_pan_left[drum_sample_index] * vol * s->velocity;
+           coef_right = a_pan_right[drum_sample_index] * vol * vel_gain;
+           coef_left = a_pan_left[drum_sample_index] * vol * vel_gain;
           }
        else
           {
@@ -1209,6 +1229,8 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
           //rock and roll! OUTPUT SECTION
           if (! l->channel_data)
              continue;
+
+
 
           float fl = l->channel_data[l->sample_offset++];
 

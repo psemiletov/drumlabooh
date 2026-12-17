@@ -1088,6 +1088,7 @@ void CAudioProcessorEditor::adapt_drumlabooh()
 }
 
 
+
 CAudioProcessorEditor::CAudioProcessorEditor (CAudioProcessor &parent, juce::AudioProcessorValueTreeState &vts)
 : AudioProcessorEditor (&parent),
 audioProcessor (parent),
@@ -1325,7 +1326,7 @@ valueTreeState (vts)
     {
       juce::File info_file (juce::File (kit_dir).getChildFile ("info.txt"));
       if (info_file.existsAsFile())
-         info_text = info_file.loadFileAsString();
+        info_text = info_file.loadFileAsString();
     }
 
     const int W = 520;
@@ -1525,21 +1526,40 @@ valueTreeState (vts)
     }
   };
 
-  addAndMakeVisible (bt_ignore_midi_velocity);
 
-  att_ignore_midi_velocity.reset (new juce::AudioProcessorValueTreeState::ButtonAttachment (valueTreeState, "ignore_midi_velocity", bt_ignore_midi_velocity));
-  bt_ignore_midi_velocity.setButtonText ("Fixed MIDI velocity");
-  bt_ignore_midi_velocity.setTooltip ("If turned on, play first layer\n of multi-layered samples,\n and with the maximun velocity");
-  bt_ignore_midi_velocity.setSize (180 + XFILLER, 32);
-  bt_ignore_midi_velocity.setTopLeftPosition (l_base_note.getX(), sl_base_note.getBottom() + YFILLER);
+  //VELOCITY SENSITIVITY
+
+  juce::String vel_text ("Vel sens");
+  juce::Font vel_font = l_velocity_sensitivity.getFont();
+  #if JUCE_MAJOR_VERSION >= 8
+  int vel_text_w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (vel_font, vel_text)) + 6;
+  #else
+  int vel_text_w = juce::roundToInt (vel_font.getStringWidthFloat (vel_text)) + 6;
+  #endif
+
+  addAndMakeVisible (l_velocity_sensitivity);
+  l_velocity_sensitivity.setText (vel_text, juce::dontSendNotification);
+  l_velocity_sensitivity.setSize (vel_text_w, 32);
+  l_velocity_sensitivity.setTopLeftPosition (l_base_note.getX(), sl_base_note.getBottom() + YFILLER);
+  l_velocity_sensitivity.setTooltip ("MIDI velocity sensitivity\n(0 = fixed full level, 1 = full dynamics)");
+
+  addAndMakeVisible (sl_velocity_sensitivity);
+  sl_velocity_sensitivity.setSliderStyle (juce::Slider::LinearHorizontal);
+  sl_velocity_sensitivity.setTextBoxStyle (juce::Slider::TextBoxRight, false, 80, 32);
+  sl_velocity_sensitivity.setTopLeftPosition (l_velocity_sensitivity.getRight() + 4, l_velocity_sensitivity.getY());
+  sl_velocity_sensitivity.setSize (142, 32);
+  sl_velocity_sensitivity.setRange (0.0f, 1.0f, 0.01f);
+  sl_velocity_sensitivity.setTooltip ("MIDI velocity sensitivity");
+
+  att_velocity_sensitivity.reset (new juce::AudioProcessorValueTreeState::SliderAttachment (valueTreeState, "velocity_sensitivity", sl_velocity_sensitivity));
 
 
   //RND
 
   addAndMakeVisible (l_randomizer_seed);
   l_randomizer_seed.setSize (120, 32);
-  l_randomizer_seed.setTopLeftPosition (bt_ignore_midi_velocity.getX(),
-                                        bt_ignore_midi_velocity.getBottom() + 8);
+  l_randomizer_seed.setTopLeftPosition (l_velocity_sensitivity.getX(),
+                                        sl_velocity_sensitivity.getBottom() + 8);
 
   addAndMakeVisible (sl_randomizer_seed);
 
@@ -1688,12 +1708,10 @@ valueTreeState (vts)
 }
 
 
+
 CAudioProcessorEditor::~CAudioProcessorEditor()
 {
-  att_ignore_midi_velocity = nullptr;
- // att_base_note = nullptr;
-  //att_randomizer_seed = nullptr;
-
+  att_velocity_sensitivity = nullptr;
   bt_kit_info_close.reset();
   txt_kit_info.reset();
   wnd_kit_info.reset();

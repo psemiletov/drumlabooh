@@ -386,8 +386,12 @@ public:
 
   juce::AudioProcessorValueTreeState& valueTreeState;
 
-  std::unique_ptr <juce::AudioProcessorValueTreeState::ButtonAttachment> att_ignore_midi_velocity;
-  juce::ToggleButton bt_ignore_midi_velocity;
+  //std::unique_ptr <juce::AudioProcessorValueTreeState::ButtonAttachment> att_ignore_midi_velocity;
+  //juce::ToggleButton bt_ignore_midi_velocity;
+
+  juce::Label l_velocity_sensitivity { {}, "Vel sens" };
+  juce::Slider sl_velocity_sensitivity;
+  std::unique_ptr <juce::AudioProcessorValueTreeState::SliderAttachment> att_velocity_sensitivity;
 
   CDrumkitsListBoxModel drumkits_model;
   ListBox drumkits_listbox;

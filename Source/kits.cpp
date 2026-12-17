@@ -647,7 +647,8 @@ bool CHydrogenXMLWalker::for_each (pugi::xml_node &node)
   if (node_name == "muteGroup" && kit->temp_sample)
      {
       kit->temp_sample->mute_group = txt.as_int();
-      kit->mute_groups_auto = false;
+      if (kit->temp_sample->mute_group != -1)
+          kit->mute_groups_auto = false;
      }
 
 //NEW
@@ -768,7 +769,7 @@ void CDrumKit::load_labooh_xml (const std::string &data)
            // Удаляем маппинг ноты, если он успел прописаться
            if (! item_sample.attribute("note").empty())
               {
-               int note = std::stoi (item_sample.attribute ("note").value());
+               int note = safe_stoi (item_sample.attribute ("note").value());
                // map_samples.erase (note);
                if (note >= 0 && note < 128)
                   map_samples[note] = nullptr;
@@ -793,7 +794,7 @@ void CDrumKit::load_labooh_xml (const std::string &data)
       if (! str_note.empty())
          {
       //  temp_sample->mapped_note = std::stoi (str_note);
-          temp_sample->mapped_note = std::stoi (str_note);
+          temp_sample->mapped_note = safe_stoi (str_note);
           temp_sample->mapped_note = (temp_sample->mapped_note >= 0 && temp_sample->mapped_note < 128) ? temp_sample->mapped_note : 0;
 
           map_samples[temp_sample->mapped_note] = temp_sample;
@@ -804,8 +805,9 @@ void CDrumKit::load_labooh_xml (const std::string &data)
       std::string str_mute_group = item_sample.attribute ("mute_group").value();
       if (! str_mute_group.empty())
          {
-          temp_sample->mute_group = std::stoi (str_mute_group);
-          mute_groups_auto = false;
+          temp_sample->mute_group = safe_stoi (str_mute_group, -1);
+          if (temp_sample->mute_group != -1)
+              mute_groups_auto = false;
          }
 
 
@@ -1081,378 +1083,6 @@ void CDrumKit::load_labooh_xml (const std::string &data)
 
 }
 
-void CDrumKit::load_labooh_xml2 (const std::string &data)
-{
- // std::cout << "void CDrumKit::load_labooh_xml (const std::string &data)\n";
-  
-  if (data.empty())
-      return;
-
-  size_t sep_pos = kit_dir.rfind (DIR_SEPARATOR);
-  kit_name = kit_dir.substr (sep_pos + 1);
- 
-  kit_type = KIT_TYPE_DRUMLABOOH;
-
-  pugi::xml_document doc;
-
- // cout << "loading kit: " << fname << endl;
-  //cout << "source: " << source << endl;
-
-  pugi::xml_parse_result result = doc.load_buffer (data.c_str(), data.size());
-
-  if (! result)
-     return;
-  
-   pugi::xml_node samples = doc.child ("root");
-
- //  std::string str_kit_type = samples.attribute ("type").value();
-   //if (str_kit_type == "alt")
-     // kit_type = KIT_TYPE_ALTDRUMLABOOH;  
-     
-  
-   for (pugi::xml_node item_sample = samples.first_child(); item_sample; item_sample = item_sample.next_sibling())
-       {
-       // std::cout << item_sample.text().as_string() << std::endl;
-        
-       if (sample_counter == MAX_SAMPLES) //WE DON'T LOAD MORE THAN 36 SAMPLES
-           break;
-        
-         //load samples
-
-         std::string fname = item_sample.text().as_string(); //file name[s]
-
-        fname = trim (fname);
-
-        if (fname.empty())
-           continue;
-//////
-
-       //std::cout << "item_sample " << item_sample.attribute("Filename").value() << "\n";
-       temp_sample = add_sample (sample_counter++);
-
-       auto cancel_sample_loading = [&]()
-                                         {
-                                          // Удаляем маппинг ноты, если он успел прописаться
-                                          if (! item_sample.attribute("note").empty())
-                                             {
-                                              int note = std::stoi (item_sample.attribute ("note").value());
-                                              //map_samples.erase (note);
-
-                                              if (note >= 0 && note < 128)
-                                                  map_samples[note] = nullptr;
-
-                                              // Если после удаления маппингов не осталось —
-                                              // сбрасываем флаг, иначе он останется true при пустом map_samples
-
-                                              has_mapping = false;
-
-                                              for (int i = 0; i < 128; ++i)
-                                                 {
-                                                 if (map_samples[i] != nullptr)
-                                                 {
-                                                   has_mapping = true;
-                                                   break;
-                                                 }
-                                               }
-                                             }
-                                          // Откатываем глобальный счетчик сэмплов назад
-
-                                         sample_counter--;
-                                         // Зануляем указатель в массиве, чтобы setup_auto_mute и другие методы туда не совались
-                                         a_samples[sample_counter] = nullptr;
-                                         // Удаляем объект из памяти (если add_sample выделяет его через new)
-                                         delete temp_sample;
-                                         temp_sample = nullptr;
-                                        };
-
-       
-       //read params
-
-       temp_sample->name = item_sample.attribute ("name").value(); 
-       std::string str_note = item_sample.attribute ("note").value(); 
-       
-    //  std::cout << "DEBUG: Assigned name to sample = [" << temp_sample->name << "]" << std::endl;
-
-       if (! str_note.empty())
-          { 
-           temp_sample->mapped_note = std::stoi (str_note);
-           temp_sample->mapped_note = (temp_sample->mapped_note >= 0 && temp_sample->mapped_note < 128) ? temp_sample->mapped_note : 0;
-
-           map_samples[temp_sample->mapped_note] = temp_sample;
-                // std::cout << "MIDI note " << v_samples.back()->mapped_note << " is mapped\n";
-           has_mapping = true;
-          } 
-  
-       std::string str_mute_group = item_sample.attribute ("mute_group").value(); 
-       if (! str_mute_group.empty())
-          {
-           temp_sample->mute_group = std::stoi (str_mute_group);
-           mute_groups_auto = false;
-          } 
-       
-    
-       std::string layer_index_mode = item_sample.attribute ("layer_index_mode").value(); 
-
-    //   std::cout << "layer_index_mode" << layer_index_mode << std::endl;
-
-       temp_sample->layer_index_mode = LAYER_INDEX_MODE_VEL; //default
-       
-       if (layer_index_mode == "rnd")
-           temp_sample->layer_index_mode = LAYER_INDEX_MODE_RND; 
-
-       if (layer_index_mode == "robin")
-           temp_sample->layer_index_mode = LAYER_INDEX_MODE_ROBIN; 
-
-       if (layer_index_mode == "no_velocity")
-           temp_sample->layer_index_mode = LAYER_INDEX_MODE_NOVELOCITY; 
-
-       if (layer_index_mode == "alt")
-          temp_sample->layer_index_mode = LAYER_INDEX_MODE_ALT; 
-       
-       std::string reverse_order_mode = item_sample.attribute ("reverse_order_mode").value();
-       if (reverse_order_mode == "1" || reverse_order_mode == "on")
-           temp_sample->reverse_order_mode = true;
-
-       std::string show_instrument_name_for_alts = item_sample.attribute ("show_instrument_name_for_alts").value();
-       if (show_instrument_name_for_alts == "1" || show_instrument_name_for_alts == "on")
-          temp_sample->show_instrument_name_for_alts = true;
-
-
-
-
-       //load samples
-
-       
-      // std::cout << "fname" << fname << std::endl;
-
-//       size_t check_for_list = fname.find (",");
-       bool check_for_txt = false;
-
-       bool check_for_synpak = false;
-
-
-
-       bool check_for_dir = false; //is dir insead of file, file list or txt-file?
-
-       if (fname.find (".") == std::string::npos) //is directory?
-          {
-           if (is_directory_safe (kit_dir + "/" + fname))
-              {
-               check_for_dir = true;
-               check_for_txt = false;
-              }
-          }
-
-       if (fname.find (".txt") != std::string::npos)
-          {
-            check_for_txt = true;
-            check_for_dir = false;
-          }
-
-      if (fname.find (".synpak") != std::string::npos)
-          {
-            check_for_txt = false;
-            check_for_dir = false;
-            check_for_synpak = true;
-          }
-
-
-
-   //    if ((check_for_list != string::npos) || check_for_txt || check_for_dir || check_for_synpak)
-       //больше чем один слой на сэмпл
-
-       std::vector <std::string> v_fnames;
-
-       // BEGIN CHECK FOR DIR
-       if (check_for_dir) //читаем список файлов из директории
-          {
-           if  (! file_exists (kit_dir + "/" + fname))
-               {
-                cancel_sample_loading();
-                continue;
-               }
-
-           v_fnames = get_audio_files_list (kit_dir + "/" + fname);
-
-           if (v_fnames.empty())
-              {
-               cancel_sample_loading();
-               continue;
-              }
-
-           std::sort (v_fnames.begin(), v_fnames.end());
-
-
-           if (temp_sample->reverse_order_mode)
-              std::reverse (v_fnames.begin(), v_fnames.end());
-          }
-         // END CHECK FOR DIR
-
-       else// BEGIN CHECK FOR TXT
-       if (check_for_txt) //читаем список файлов из текстового файла
-          {
-           //нет текстового файла? охрана отмена!
-           if (! file_exists (kit_dir + "/" + fname))
-              {
-               cancel_sample_loading();
-               continue;
-              }
-
-           std::string file_data = string_file_load (kit_dir + "/" + fname);
-           v_fnames = split_string_to_vector (file_data, "\n", false);
-          } // END CHECK FOR DIR
-       else
-       if (check_for_synpak)
-          // BEGIN CHECK FOR SYNPAK
-          {
-           //есть ли файл с синпаком? нет? охрана отмена
-           if (! file_exists (kit_dir + "/" + fname))
-              {
-               cancel_sample_loading();
-               continue;
-              }
-
-           std::string file_content = string_file_load (kit_dir + "/" + fname);
-           v_fnames = split_string_to_vector (file_content, "\n", false);
-          }
-          // END CHECK FOR SYNPAK
-      else// BEGIN JUST COMMA SEPARATED LIST
-             //читаем список файлов прямо из элемента
-            v_fnames = split_string_to_vector (fname, ",", false);
-             
-            // END JUST COMMA SEPARATED LIST
-
-      //список файлов/патчей пустой? охрана отмена
-      if (v_fnames.size() == 0)
-         {
-          cancel_sample_loading();
-          continue;
-         }
-             
-      if (v_fnames.size() > 128)
-         v_fnames.resize (128);
-
-      //тут у нас уже гарантированно больше нуля элементов v_fnames
-
-      //если просто элементы через запятые
-      if (! check_for_txt && ! check_for_dir && ! check_for_synpak)
-          for (auto f: v_fnames)
-              {
-
-               //формируем полный путь
-               std::string filename = kit_dir + "/" + f;
-
-              // std::cout << "HERE WE ARE: " << filename << "\n";
-
-
-               if (file_exists (filename))
-                  {
-                //   std::cout << "YEAH\n";
-
-                   temp_sample->add_layer();
-                   temp_sample->v_layers.back()->load (filename.c_str());
-                  }
-              }
-           else //v_fnames взяты из текстового файла или из каталога либо из синпака
-               for (auto f: v_fnames)
-                   {
-                    #if !defined(__APPLE__)
-                    // non-macOS: use std::filesystem if available
-                    std::filesystem::path pt (kit_dir + "/" + fname); // full path for samples.txt
-                    std::string fpath = pt.parent_path().string();    // get path with dirs only
-                    std::string filename = fpath + "/" + f;           // full path to each sample
-
-                    if (check_for_dir)
-                        filename = kit_dir + "/" + fname + "/" + f;
-
-                     if (check_for_synpak)
-                        filename = f;
-
-                  //   std::cout << "filename: " << filename << "\n";
-
-                    #else
-
-                    //FIXME: В ТОПКУ МАК! ТУТ НАДО МНОГО ПЕРЕПИСАТЬ
-                   // macOS (or when std::filesystem::path is unavailable): use string operations
-                    std::string samples_txt_full = kit_dir + "/" + fname; // full path to samples.txt
-                    std::string fpath = parent_path_of (samples_txt_full); // parent dir without std::filesystem
-                    std::string filename = fpath.empty() ? (kit_dir + "/" + f) : (fpath + "/" + f);
-
-                   #endif
-
-                  //
-
-                   if (file_exists (filename))
-                      {
-                       temp_sample->add_layer();
-
-                       if (check_for_synpak)
-                         {
-
-                           temp_sample->v_layers.back()->load_formula (filename.c_str());
-                           temp_sample->v_layers.back()->is_formula = true;
-                           temp_sample->check_for_synpak = true;
-                         }
-                       else
-                           temp_sample->v_layers.back()->load (filename.c_str());
-                      }
-                  /* else //ОХРАНА ОТМЕНА!
-                     {
-                       cancel_sample_loading();
-                       continue;
-                     }*/
-                  }
-
-           //но что если тут мы не загрузили слои?
-           //FIXME: нет же проверки
-
-           if (temp_sample)
-                           if (temp_sample->v_layers.size() > 0)
-                              {
-                               float part_size = (float) 1 / temp_sample->v_layers.size();
-             
-                               int uint_part_size = 127 / temp_sample->v_layers.size();
-             
-                               CDrumLayer *l = 0;
-                               //evaluate min and max velocities by the file position in the vector
-             
-                               for (size_t i = 0; i < temp_sample->v_layers.size(); i++)
-                                   {
-                                    l = temp_sample->v_layers[i];
-
-                                    float segment_start = part_size * i;
-                                    float segment_end = part_size * (i + 1) - 0.001f;
-
-                                    l->min = segment_start; //for Hydrogen
-                                    l->max = segment_end;   //for Hydrogen
-                  
-                                    l->umin = uint_part_size * i;  //Labooh/SFZ
-                                    l->umax = uint_part_size * i + uint_part_size - 1; //Labooh/SFZ
-                                   }
-
-                              if (l)  //for last layer
-                                 {
-                                  l->umax = 127;
-                                  l->max = 1.0f;
-                                 }
-                             }
-
-
-        }
-      
-      
-  std::string kitimg = kit_dir + "/image.jpg";
-
-  if (! file_exists (kitimg))
-      kitimg = kit_dir + "/image.png";
-
-  if (file_exists (kitimg))
-      image_fname = kitimg;
-  
-  loaded = true;
-
-}
-
 
 void CDrumKit::load_directory (const std::string &path)
 {
@@ -1624,7 +1254,7 @@ void CDrumKit::load_txt (const std::string &data)
              
              if (! str_note.empty())
                 {
-                 temp_sample->mapped_note = std::stoi (str_note);
+                 temp_sample->mapped_note = safe_stoi (str_note);
                  temp_sample->mapped_note = (temp_sample->mapped_note >= 0 && temp_sample->mapped_note < 128) ? temp_sample->mapped_note : 0;
                  map_samples[temp_sample->mapped_note] = temp_sample;
                 // std::cout << "MIDI note " << v_samples.back()->mapped_note << " is mapped\n";
@@ -1708,7 +1338,7 @@ void CDrumKit::load_txt (const std::string &data)
                   temp_sample->v_layers.back()->load (filename.c_str());
                   if (! str_note.empty())
                      {
-                      temp_sample->mapped_note = std::stoi (str_note);
+                      temp_sample->mapped_note = safe_stoi (str_note);
                       temp_sample->mapped_note = (temp_sample->mapped_note >= 0 && temp_sample->mapped_note < 128) ? temp_sample->mapped_note : 0;
                       map_samples[temp_sample->mapped_note] = temp_sample;
                     //  std::cout << "MIDI note " << v_samples.back()->mapped_note << " is mapped\n";
@@ -1949,239 +1579,6 @@ std::string sfz_extract_sample_filename (const std::string &line)
   
   return result;
 }
-
-/*
-void CDrumKit::load_sfz (const std::string &data)
-{
-  std::cout << "void CDrumKit::load_sfz (const std::string data)\n";
-
-  if (data.empty())
-      return;
-
-  map_samples.clear();
-
-  kit_type = KIT_TYPE_SFZ;
-
-  //change crlf in data to lf
-
-  std::string temp_data = string_replace_all (data, "\r\n", "\n");
-  temp_data = string_replace_all (data, "\\", "/");
-
-
-  size_t sep_pos = kit_dir.rfind ("/");
-  kit_name = kit_dir.substr (sep_pos + 1);
-
-  std::string sfz_default_path;
-
-  std::vector <std::string> t_str = split_string_to_vector (temp_data, "\n", false);
-  std::cout << "t_str.size()" << t_str.size() << "\n";
-
-    //std::vector <std::string> v_str;
-
-  //std::cout << "v_str.size()" << v_str.size() << "\n";
-
-  std::string line;
-
-//temp vars
-
-  std::string fname;
-  std::string just_name;
-  int key = -1;
-  int umin = 0;
-  int umax = 0;
-  int offset = 0;
-  int mute_group = -1;
-
-  sample_counter = 0;
-
-  bool region_scope = false;
-
-  size_t line_index = -1;
-
-  while (line_index != t_str.size())
-        {
-         line_index++;
-
-         std::cout << "index: " << line_index << "\n";
-
-         if (line_index == t_str.size())
-            break;
-
-         line = t_str.at(line_index);
-         cout << "PARSE LINE: " << line << std::endl;
-
-         if (line.empty())
-            continue;
-
-         if (line.find ("//") != string::npos) //skip the comment
-            continue;
-
-         if (line.find ("<region>") != string::npos)
-            region_scope = true;
-
-           //начинаем читать параметры
-           //default_path
-
-         std::string temp_sfz_default_path = get_parameter_from_line (line, "default_path");
-
-         if (! temp_sfz_default_path.empty())
-            sfz_default_path = string_replace_all (temp_sfz_default_path, "\\", "/");
-
-           //offset
-
-         std::string str_offset = get_parameter_from_line (line, "offset");
-          //cout << "str_offset: " << str_offset << std::endl;
-
-         if (! str_offset.empty())
-            offset = std::stoi (str_offset);
-
-         //key:
-         std::string str_key = get_parameter_from_line (line, "key");
-        //cout << "str_key: " << str_key << std::endl;
-
-         if (! str_key.empty())
-            key = std::stoi (str_key);
-
-         //таким образом key может быть -1 только с самого начала
-         //пустое key не присваивается
-
-         std::string str_mute_group = get_parameter_from_line (line, "off_by");
-        //cout << "str_mute_group: " << str_mute_group << std::endl;
-
-         if (! str_mute_group.empty())
-            {
-             mute_group = std::stoi (str_mute_group);
-             mute_groups_auto = false;
-            }
-
-
-         //читаем имя файла из sample
-
-         std::string temp_file_just_name;
-
-
-         if (line.find ("sample=") != string::npos)
-            temp_file_just_name = sfz_extract_sample_filename (line);
-
-           //не пусто?
-         if (! temp_file_just_name.empty())
-              {
-               just_name = rtrim (temp_file_just_name); //remove trailing spaces if any
-               fname = kit_dir + "/" + sfz_default_path + just_name; //составляем полное имя
-              }
-
-
-         //читаем параметры скорости
-         std::string lovel = get_parameter_from_line (line, "lovel");
-         std::string hivel = get_parameter_from_line (line, "hivel");
-
-         if (! lovel.empty())
-            umin = std::stoi (lovel);
-
-         if (! hivel.empty())
-            umax = std::stoi (hivel);
-
-
-         //а что у нас в следующей строке?
-
-         std::string next_line;
-         if (line_index + 1 != t_str.size())
-            next_line = t_str.at (line_index + 1);
-
-          //if (region_scope) //BEGIN REGION SCOPE
-
-         if (next_line.find ("<group>") != string::npos ||
-             next_line.find ("<region>") != string::npos ||
-             line_index + 1 == t_str.size()) //EOF
-             if (region_scope) //BEGIN REGION SCOPE
-                {
-                 //cout << "-----region_scope-------\n";
-
-                 //cout << "line: " << line << std::endl;
-
-                 //is key exists at some samples?
-                 //if (map_samples.count (key) > 0)
-                 if (map_samples.find (key) != map_samples.end())
-                    {
-                     //  cout << "map_samples.count (key) > 0" << std::endl;
-                     //cout << "key: " << key << " is found" << std::endl;
-                     temp_sample = map_samples [key]; //если уже есть сэмпл с таким key, получаем
-                    }
-                 else
-                     {
-                      //cout << "created new sample at array pos: " << sample_counter << std::endl;
-                      //cout << "mapped to key: " << key << std::endl;
-
-                      temp_sample = add_sample (sample_counter++);
-                      temp_sample->mapped_note = key;
-
-     //               map_samples[key] = temp_sample;
-                      map_samples.insert ({key, temp_sample});
-                     }
-
-
-                //added
-                 if (temp_sample && mute_group != -1)
-                     temp_sample->mute_group = mute_group;
-                //end
-
-                 if (temp_sample)
-                     if (file_exists (fname))
-                        {
-                         std::cout << "loading to new layer: " << fname << std::endl;
-                         temp_sample->add_layer();
-                         temp_sample->v_layers.back()->load (fname.c_str(), offset);
-
-                         temp_sample->v_layers.back()->umin = umin;
-                         temp_sample->v_layers.back()->umax = umax;
-                        }
-                      //end if temp_sample
-
-                           //cout << "exit from temp_sample != 0 \n";
-
-
-                 region_scope = false; //reset state
-
-                //key = -1;
-                 umin = 0;
-                 umax = 127;
-                 offset = 0;
-
-                 fname.clear();
-                 just_name.clear();
-                 temp_sample = 0;
-                //cout << "------------\n";
-                } //END REGION SCOPE = true
-
-           } //end cycle
-
-
-
-
-
- //finalize
-
-     for (size_t i = 0; i < MAX_SAMPLES; i++)
-         {
-          temp_sample = a_samples[i];
-
-      //    cout << "i: " << i << endl;
-//          cout << "temp_sample->name: " << temp_sample->name << endl;
-          if (temp_sample)
-          if (temp_sample->v_layers.size() > 0)
-             {
-   //           cout << "temp_sample.v_layers.size():" << temp_sample->v_layers.size() << std::endl;
-
-          //   cout << "# " << i << " temp_sample->name: " << temp_sample->name << endl;
-              temp_sample->name = guess_sample_name (temp_sample->v_layers[0]->file_name);
-            }
-      }
-
-
-  loaded = true;
-}
-*/
-
 //based of AI-generated code
 
 void CDrumKit::load_sfz (const std::string &data)
@@ -2322,17 +1719,18 @@ void CDrumKit::load_sfz (const std::string &data)
 
        std::string str_offset = get_parameter_from_line (line, "offset");
        if (! str_offset.empty())
-          offset = std::stoi(str_offset);
+          offset = safe_stoi(str_offset);
 
        std::string str_key = get_parameter_from_line (line, "key");
        if (! str_key.empty())
-          key = std::stoi(str_key);
+          key = safe_stoi(str_key);
 
        std::string str_mute_group = get_parameter_from_line(line, "off_by");
        if (! str_mute_group.empty())
           {
-           mute_group = std::stoi(str_mute_group);
-           mute_groups_auto = false;
+           mute_group = safe_stoi(str_mute_group, -1);
+           if (mute_group != -1)
+              mute_groups_auto = false;
           }
 
        std::string temp_file_just_name;
@@ -2347,11 +1745,11 @@ void CDrumKit::load_sfz (const std::string &data)
 
        std::string lovel = get_parameter_from_line (line, "lovel");
        if (! lovel.empty())
-          umin = std::stoi(lovel);
+          umin = safe_stoi(lovel);
     
        std::string hivel = get_parameter_from_line(line, "hivel");
        if (! hivel.empty())
-          umax = std::stoi(hivel);
+          umax = safe_stoi(hivel);
       }
 
   // After the loop, commit the very last region's data

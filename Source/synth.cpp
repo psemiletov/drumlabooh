@@ -28,107 +28,107 @@ float g_sine_table[kSineTableSize + 1];
 
 void init_synth_wavetables()
 {
-  for (int i = 0; i <= kSineTableSize; ++i)
-      {
-       g_sine_table[i] = std::sin(static_cast<float>(i) * (kTwoPi / static_cast<float>(kSineTableSize)));
-      }
+    for (int i = 0; i <= kSineTableSize; ++i)
+    {
+        g_sine_table[i] = std::sin(static_cast<float>(i) * (kTwoPi / static_cast<float>(kSineTableSize)));
+    }
 }
 
 
 inline float fast_sin (float phase)
 {
-  phase -= static_cast<int>(phase);
+    phase -= static_cast<int>(phase);
 
-  if (phase < 0.0f)
-      phase += 1.0f;
+    if (phase < 0.0f)
+        phase += 1.0f;
 
-  float idx_f = phase * static_cast<float>(kSineTableSize);
-  int idx = static_cast<int>(idx_f);
-  float frac = idx_f - static_cast<float>(idx);
+    float idx_f = phase * static_cast<float>(kSineTableSize);
+    int idx = static_cast<int>(idx_f);
+    float frac = idx_f - static_cast<float>(idx);
 
-  return g_sine_table[idx] + frac * (g_sine_table[idx + 1] - g_sine_table[idx]);
+    return g_sine_table[idx] + frac * (g_sine_table[idx + 1] - g_sine_table[idx]);
 }
 
 
 void apply_buffer_fadeout(juce::AudioBuffer<float>* buffer, int samplerate, float fade_duration_sec = 0.003f)
 {
-  if (! buffer)
-     return;
+    if (! buffer)
+        return;
 
-  int num_samples = buffer->getNumSamples();
-  int fade_samples = static_cast<int>(samplerate * fade_duration_sec);
+    int num_samples = buffer->getNumSamples();
+    int fade_samples = static_cast<int>(samplerate * fade_duration_sec);
 
-  if (fade_samples > num_samples / 2)
-      fade_samples = num_samples / 2;
+    if (fade_samples > num_samples / 2)
+        fade_samples = num_samples / 2;
 
-  if (fade_samples < 2)
-     fade_samples = 2;
+    if (fade_samples < 2)
+        fade_samples = 2;
 
-  float* data = buffer->getWritePointer(0);
-  int start_fade_idx = num_samples - fade_samples;
+    float* data = buffer->getWritePointer(0);
+    int start_fade_idx = num_samples - fade_samples;
 
-  for (int i = 0; i < fade_samples; ++i)
-      {
-       float coeff = static_cast<float>(fade_samples - i) / static_cast<float>(fade_samples);
-       data[start_fade_idx + i] *= coeff;
-      }
+    for (int i = 0; i < fade_samples; ++i)
+    {
+        float coeff = static_cast<float>(fade_samples - i) / static_cast<float>(fade_samples);
+        data[start_fade_idx + i] *= coeff;
+    }
 }
 
 
 std::map<std::string, float> parse_synth_params (const std::string& formula_str)
 {
-  std::map<std::string, float> params;
+    std::map<std::string, float> params;
 
-  size_t start = formula_str.find('(');
-  size_t end   = formula_str.rfind(')');
+    size_t start = formula_str.find('(');
+    size_t end   = formula_str.rfind(')');
 
-  if (start == std::string::npos || end == std::string::npos || end <= start)
-     return params;
+    if (start == std::string::npos || end == std::string::npos || end <= start)
+        return params;
 
-  std::string inner = formula_str.substr(start + 1, end - start - 1);
-  std::stringstream ss(inner);
-  std::string item;
+    std::string inner = formula_str.substr(start + 1, end - start - 1);
+    std::stringstream ss(inner);
+    std::string item;
 
-   while (std::getline(ss, item, ','))
-         {
-          item = trim(item);
+    while (std::getline(ss, item, ','))
+    {
+        item = trim(item);
 
-          if (item.empty())
-              continue;
+        if (item.empty())
+            continue;
 
-          size_t eq = item.find('=');
-          if (eq == std::string::npos)
-              continue;
+        size_t eq = item.find('=');
+        if (eq == std::string::npos)
+            continue;
 
-          std::string key = item.substr(0, eq);
-          std::string val_str = item.substr(eq + 1);
+        std::string key = item.substr(0, eq);
+        std::string val_str = item.substr(eq + 1);
 
-          key = trim(key);
-          val_str = trim(val_str);
+        key = trim(key);
+        val_str = trim(val_str);
 
-          std::transform (key.begin(), key.end(), key.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        std::transform (key.begin(), key.end(), key.begin(),
+                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
-          try
-             {
-              float val = std::stof(val_str);
-              params[key] = val;
-             }
-          catch (...)
+        try
+        {
+            float val = std::stof(val_str);
+            params[key] = val;
+        }
+        catch (...)
         {
         }
     }
 
-  return params;
+    return params;
 }
 
 
 inline float get_deterministic_noise (uint32_t& state)
 {
-  state ^= state << 13;
-  state ^= state >> 17;
-  state ^= state << 5;
-  return static_cast<float>(state & 0x7FFFFFFF) / 1073741824.0f - 1.0f;
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    return static_cast<float>(state & 0x7FFFFFFF) / 1073741824.0f - 1.0f;
 }
 
 
@@ -163,168 +163,168 @@ public:
 
 juce::AudioBuffer<float>* render_boom (const std::string& formula_str, int samplerate)
 {
-  float duration   = 0.35f;
-  float base_freq  = 70.0f;
-  float freq_sweep = -40.0f;
-  float noise_amt  = 0.3f;
-  float roughness  = 0.6f;
-  float wobble_rate = 24.0f;
-  float attack = 0.001f;
-  float release = 0.12f;
-  float gain = 0.95f;
-  float bubble_amt = 0.5f;
+    float duration   = 0.35f;
+    float base_freq  = 70.0f;
+    float freq_sweep = -40.0f;
+    float noise_amt  = 0.3f;
+    float roughness  = 0.6f;
+    float wobble_rate = 24.0f;
+    float attack = 0.001f;
+    float release = 0.12f;
+    float gain = 0.95f;
+    float bubble_amt = 0.5f;
 
-  float lpf_cutoff = 1400.0f;
-  float hpf_cutoff = 45.0f;
-  bool granular = true;
-  float grain_mix = 0.4f;
+    float lpf_cutoff = 1400.0f;
+    float hpf_cutoff = 45.0f;
+    bool granular = true;
+    float grain_mix = 0.4f;
 
-  std::map<std::string, float> p = parse_synth_params(formula_str);
+    std::map<std::string, float> p = parse_synth_params(formula_str);
 
-  if (p.count("duration"))  duration   = p["duration"];
-  if (p.count("freq"))      base_freq  = p["freq"];
-  if (p.count("sweep"))     freq_sweep = p["sweep"];
-  if (p.count("noise"))     noise_amt  = p["noise"];
-  if (p.count("roughness")) roughness  = p["roughness"];
-  if (p.count("wobble"))    wobble_rate = p["wobble"];
-  if (p.count("attack"))    attack     = p["attack"];
-  if (p.count("release"))   release    = p["release"];
-  if (p.count("gain"))      gain       = p["gain"];
-  if (p.count("bubble"))    bubble_amt = p["bubble"];
-  if (p.count("tone"))      lpf_cutoff = p["tone"];
-  if (p.count("granular"))  granular   = (p["granular"] > 0.5f);
-  if (p.count("grain_mix")) grain_mix  = p["grain_mix"];
+    if (p.count("duration"))  duration   = p["duration"];
+    if (p.count("freq"))      base_freq  = p["freq"];
+    if (p.count("sweep"))     freq_sweep = p["sweep"];
+    if (p.count("noise"))     noise_amt  = p["noise"];
+    if (p.count("roughness")) roughness  = p["roughness"];
+    if (p.count("wobble"))    wobble_rate = p["wobble"];
+    if (p.count("attack"))    attack     = p["attack"];
+    if (p.count("release"))   release    = p["release"];
+    if (p.count("gain"))      gain       = p["gain"];
+    if (p.count("bubble"))    bubble_amt = p["bubble"];
+    if (p.count("tone"))      lpf_cutoff = p["tone"];
+    if (p.count("granular"))  granular   = (p["granular"] > 0.5f);
+    if (p.count("grain_mix")) grain_mix  = p["grain_mix"];
 
-  int num_samples = static_cast<int>(samplerate * (duration * 1.1f));
-  if (num_samples < 100)
-      num_samples = 100;
+    int num_samples = static_cast<int>(samplerate * (duration * 1.1f));
+    if (num_samples < 100)
+        num_samples = 100;
 
-  juce::AudioBuffer<float>* buffer = new juce::AudioBuffer<float>(1, num_samples);
-  float* data = buffer->getWritePointer(0);
+    juce::AudioBuffer<float>* buffer = new juce::AudioBuffer<float>(1, num_samples);
+    float* data = buffer->getWritePointer(0);
 
-  uint32_t noise_state = 13579;
-  double phase1 = 0.0, phase2 = 0.0;
-  float wobblePhase = 0.0f;
-  float bubblePhase = 0.0f;
+    uint32_t noise_state = 13579;
+    double phase1 = 0.0, phase2 = 0.0;
+    float wobblePhase = 0.0f;
+    float bubblePhase = 0.0f;
 
-  float lpf_state = 0.0f;
-  float hpf_prev_in = 0.0f;
-  float hpf_prev_out = 0.0f;
+    float lpf_state = 0.0f;
+    float hpf_prev_in = 0.0f;
+    float hpf_prev_out = 0.0f;
 
-  const float dt = 1.0f / static_cast<float>(samplerate);
+    const float dt = 1.0f / static_cast<float>(samplerate);
 
-  float rc_lpf = 1.0f / (kTwoPi * lpf_cutoff);
-  float alpha_lpf = dt / (rc_lpf + dt);
+    float rc_lpf = 1.0f / (kTwoPi * lpf_cutoff);
+    float alpha_lpf = dt / (rc_lpf + dt);
 
-  float rc_hpf = 1.0f / (kTwoPi * hpf_cutoff);
-  float alpha_hpf = rc_hpf / (rc_hpf + dt);
+    float rc_hpf = 1.0f / (kTwoPi * hpf_cutoff);
+    float alpha_hpf = rc_hpf / (rc_hpf + dt);
 
-  float micro_burst_env = 0.0f;
-  float micro_burst_phase = 0.0f;
-  int micro_burst_timer = 0;
-  int next_burst_samples = static_cast<int>(samplerate * 0.02f);
+    float micro_burst_env = 0.0f;
+    float micro_burst_phase = 0.0f;
+    int micro_burst_timer = 0;
+    int next_burst_samples = static_cast<int>(samplerate * 0.02f);
 
-  const float body_env_factor = std::exp(-dt / release);
-  const float noise_env_factor = std::exp(-dt / (release * 0.5f));
-  float body_env = 1.0f;
-  float noise_env = 1.0f;
+    const float body_env_factor = std::exp(-dt / release);
+    const float noise_env_factor = std::exp(-dt / (release * 0.5f));
+    float body_env = 1.0f;
+    float noise_env = 1.0f;
 
-  const float wobble_phase_inc = kTwoPi * wobble_rate * dt;
-  const float bubble_phase_inc = kTwoPi * 14.0f * dt;
-  const float micro_burst_freq_inc = kTwoPi * (base_freq * 1.6f) * dt;
+    const float wobble_phase_inc = kTwoPi * wobble_rate * dt;
+    const float bubble_phase_inc = kTwoPi * 14.0f * dt;
+    const float micro_burst_freq_inc = kTwoPi * (base_freq * 1.6f) * dt;
 
-  for (int i = 0; i < num_samples; ++i)
-      {
-       float t = static_cast<float>(i) * dt;
-       float u = t / duration;
+    for (int i = 0; i < num_samples; ++i)
+    {
+        float t = static_cast<float>(i) * dt;
+        float u = t / duration;
 
-       if (t >= attack)
-          {
-           body_env *= body_env_factor;
-           noise_env *= noise_env_factor;
-          }
-       else
-           {
+        if (t >= attack)
+        {
+            body_env *= body_env_factor;
+            noise_env *= noise_env_factor;
+        }
+        else
+        {
             body_env = t / attack;
             noise_env = t / attack;
-          }
+        }
 
-       float kick_drop = std::exp(-t * 70.0f);
-       float freq1 = base_freq + (base_freq * 3.0f * kick_drop) + freq_sweep * u;
-       float freq2 = base_freq * 0.5f + freq_sweep * 0.8f * u;
+        float kick_drop = std::exp(-t * 70.0f);
+        float freq1 = base_freq + (base_freq * 3.0f * kick_drop) + freq_sweep * u;
+        float freq2 = base_freq * 0.5f + freq_sweep * 0.8f * u;
 
-       float wobble = std::sin(wobblePhase) * roughness * 0.7f;
-       wobblePhase += wobble_phase_inc;
-       freq1 *= (1.0f + wobble);
+        float wobble = std::sin(wobblePhase) * roughness * 0.7f;
+        wobblePhase += wobble_phase_inc;
+        freq1 *= (1.0f + wobble);
 
-       phase1 += static_cast<double>(kTwoPi) * freq1 * dt;
-       phase2 += static_cast<double>(kTwoPi) * freq2 * dt;
+        phase1 += static_cast<double>(kTwoPi) * freq1 * dt;
+        phase2 += static_cast<double>(kTwoPi) * freq2 * dt;
 
-       if (phase1 > kTwoPi)
-           phase1 -= kTwoPi;
+        if (phase1 > kTwoPi)
+            phase1 -= kTwoPi;
 
-       if (phase2 > kTwoPi)
-           phase2 -= kTwoPi;
+        if (phase2 > kTwoPi)
+            phase2 -= kTwoPi;
 
-       float tone_sig = std::sin(static_cast<float>(phase1)) * 0.75f + (std::sin(static_cast<float>(phase2 * 2.0f)) * 0.25f);
+        float tone_sig = std::sin(static_cast<float>(phase1)) * 0.75f + (std::sin(static_cast<float>(phase2 * 2.0f)) * 0.25f);
 
-       float bubble = 1.0f + bubble_amt * std::sin(bubblePhase) * std::cos(bubblePhase * 0.4f);
-       bubblePhase += bubble_phase_inc;
+        float bubble = 1.0f + bubble_amt * std::sin(bubblePhase) * std::cos(bubblePhase * 0.4f);
+        bubblePhase += bubble_phase_inc;
 
-       if (bubblePhase > kTwoPi)
-           bubblePhase -= kTwoPi;
+        if (bubblePhase > kTwoPi)
+            bubblePhase -= kTwoPi;
 
-       float raw_noise = get_deterministic_noise(noise_state);
+        float raw_noise = get_deterministic_noise(noise_state);
 
-       float granular_sig = 0.0f;
-       if (granular)
-          {
-           micro_burst_timer++;
+        float granular_sig = 0.0f;
+        if (granular)
+        {
+            micro_burst_timer++;
 
-           if (micro_burst_timer >= next_burst_samples && u < 0.75f)
-              {
-               micro_burst_env = 1.0f;
-               micro_burst_timer = 0;
-               float jitter = get_deterministic_noise(noise_state);
-               next_burst_samples = static_cast<int>(samplerate * (0.012f + std::abs(jitter) * 0.015f));
-              }
+            if (micro_burst_timer >= next_burst_samples && u < 0.75f)
+            {
+                micro_burst_env = 1.0f;
+                micro_burst_timer = 0;
+                float jitter = get_deterministic_noise(noise_state);
+                next_burst_samples = static_cast<int>(samplerate * (0.012f + std::abs(jitter) * 0.015f));
+            }
 
-           if (micro_burst_env > 0.001f)
-              {
-               micro_burst_phase += micro_burst_freq_inc;
+            if (micro_burst_env > 0.001f)
+            {
+                micro_burst_phase += micro_burst_freq_inc;
 
-               if (micro_burst_phase > kTwoPi)
-                   micro_burst_phase -= kTwoPi;
+                if (micro_burst_phase > kTwoPi)
+                    micro_burst_phase -= kTwoPi;
 
-               granular_sig = std::sin(micro_burst_phase) * micro_burst_env;
-               micro_burst_env *= 0.993f;
-              }
-          }
+                granular_sig = std::sin(micro_burst_phase) * micro_burst_env;
+                micro_burst_env *= 0.993f;
+            }
+        }
 
-       float click = 0.0f;
+        float click = 0.0f;
 
-       if (t < 0.0025f)
+        if (t < 0.0025f)
             click = raw_noise * (1.0f - (t / 0.0025f)) * 0.85f;
 
-       float body = (tone_sig * (1.0f - noise_amt) + (raw_noise * noise_env * noise_amt)) + click;
+        float body = (tone_sig * (1.0f - noise_amt) + (raw_noise * noise_env * noise_amt)) + click;
 
-       if (granular)
-          body = body * (1.0f - grain_mix) + (granular_sig * noise_env * grain_mix);
+        if (granular)
+            body = body * (1.0f - grain_mix) + (granular_sig * noise_env * grain_mix);
 
-       body *= body_env * bubble * gain;
+        body *= body_env * bubble * gain;
 
-       lpf_state = lpf_state + alpha_lpf * (body - lpf_state);
+        lpf_state = lpf_state + alpha_lpf * (body - lpf_state);
 
-       float hpf_out = alpha_hpf * (hpf_prev_out + lpf_state - hpf_prev_in);
-       hpf_prev_in = lpf_state;
-       hpf_prev_out = hpf_out;
+        float hpf_out = alpha_hpf * (hpf_prev_out + lpf_state - hpf_prev_in);
+        hpf_prev_in = lpf_state;
+        hpf_prev_out = hpf_out;
 
-       float s = std::tanh(hpf_out * 2.2f);
-       data[i] = s;
-      }
+        float s = std::tanh(hpf_out * 2.2f);
+        data[i] = s;
+    }
 
-  apply_buffer_fadeout(buffer, samplerate, 0.003f);
-  return buffer;
+    apply_buffer_fadeout(buffer, samplerate, 0.003f);
+    return buffer;
 }
 
 
@@ -2643,7 +2643,7 @@ juce::AudioBuffer<float>* render_indian_fm(const std::string& formula_str, int s
     if (fm_decay < 0.002f)    fm_decay = 0.002f;
     sub_mix = std::clamp(sub_mix, 0.0f, 1.0f);
 
-    int num_samples = static_cast<int>(samplerate * (decay * 1.15f));
+    int num_samples = static_cast<int>(samplerate * (decay * 1.4f));
     if (num_samples < 100)
         num_samples = 100;
 
@@ -2656,7 +2656,8 @@ juce::AudioBuffer<float>* render_indian_fm(const std::string& formula_str, int s
     const float dt = 1.0f / static_cast<float>(samplerate);
     const double two_pi_dt = static_cast<double>(kTwoPi) * static_cast<double>(dt);
 
-    const float amp_decay_factor   = std::exp(-dt / decay);
+    // За время `decay` амплитуда спадает примерно до ~0.01 (-40 dB)
+    const float amp_decay_factor   = std::exp(-dt * (4.6f / decay));
     const float pitch_decay_factor = std::exp(-dt / pitch_decay);
     const float fm_decay_factor    = std::exp(-dt / fm_decay);
 
@@ -2697,8 +2698,616 @@ juce::AudioBuffer<float>* render_indian_fm(const std::string& formula_str, int s
         fm_env    *= fm_decay_factor;
     }
 
-    apply_buffer_fadeout(buffer, samplerate, 0.003f);
+    apply_buffer_fadeout(buffer, samplerate, 0.010f);
     return buffer;
+}
+
+
+// ===========================================================================
+//  TABLA / DHOLAK  (модальный синтез)
+//
+//  Вставить в synth.cpp перед render_synth_sample().
+//  Использует то, что уже есть в модуле: parse_synth_params, trim, Biquad,
+//  get_deterministic_noise, apply_buffer_fadeout, kPi, kTwoPi.
+//
+//  Формулы:
+//    tabla(...)            = dha  (дайан Na + баян Ge)
+//    tabla_na(...)         дайан, удар по краю, звонкий, гармонический
+//    tabla_tin(...)        дайан, светлее, акцент на 2-3 гармониках
+//    tabla_tun(...)        дайан, центр, тональный, с основным тоном
+//    tabla_te(...)         дайан, заглушённый (te / tit)
+//    tabla_ge(...)         баян, открытый, с глиссандо
+//    tabla_ka(...)         баян, глухой шлепок
+//    tabla_dha(...)        na + ge
+//    tabla_dhin(...)       tin + ge
+//
+//    dholak(...)           = dha  (высокая голова + басовая голова)
+//    dholak_na / _tin / _te / _ge / _ka / _dha / _dhin  -- то же самое
+//
+//  Параметры (все необязательные):
+//    freq       основной тон высокой головы, Hz  (tabla 165, dholak 310)
+//    bfreq      основной тон басовой головы, Hz  (tabla 100, dholak 82)
+//    decay      T60 высокой головы, сек (переопределяет значение удара)
+//    bdecay     T60 басовой головы, сек
+//    bend       подъём питча баса за время удара, полутоны (<0 = падение)
+//    bend_time  постоянная времени этого подъёма, сек
+//    snap       громкость ударного шума (щелчок ладони/пальца), 0..2
+//    beat       «живость»: расщепление мод (биения), 0..3
+//    bal        баланс бас/верх в dha и dhin
+//    tone       срез ФНЧ на выходе, Hz
+//    drive      мягкое насыщение (1 = почти линейно)
+//    gain       выходной уровень
+// ===========================================================================
+
+namespace indian_drums
+{
+
+    struct Mode
+    {
+        float ratio;   // отношение частоты к основному тону головы
+        float amp;     // относительная амплитуда
+        float tau;     // относительное время затухания (1.0 = самая долгая мода)
+        float glide;   // 0..1: насколько мода следует за питч-кривой
+    };
+
+    struct PitchCurve
+    {
+        float drop;       // полутоны: быстрый спад после удара (tension modulation)
+        float drop_tau;   // сек
+        float rise;       // полутоны: медленный сдвиг (давление ладони на баян)
+        float rise_tau;   // сек
+    };
+
+    struct Slap
+    {
+        float freq;    // центр полосы шума, Hz
+        float q;
+        float tau;     // сек
+        float level;   // 0 = выключено
+    };
+
+    struct Layer
+    {
+        const Mode* modes;
+        int n_modes;
+        float t60;           // сек, время спада самой долгой моды до -60 dB
+        PitchCurve pitch;
+        Slap slap;
+        float level;         // относительная громкость слоя
+    };
+
+    enum class Stroke { Na, Tin, Tun, Te, Ge, Ka, Dha, Dhin };
+
+    template <size_t N>
+    constexpr int mode_count (const Mode (&)[N]) { return static_cast<int>(N); }
+
+
+    // ---------------------------------------------------------------------------
+    //  Дайан (правая, высокая голова табла).
+    //  Сьяхи (чёрный круг) делает спектр почти гармоническим: 1 : 2 : 3 : 4 ...
+    //  Na/Tin -- «недостающая» основа: слышимая высота держится на 2-3 гармониках.
+    // ---------------------------------------------------------------------------
+    const Mode kDayanNa[] = {
+        { 1.00f, 0.30f, 1.00f, 1.0f },
+        { 2.00f, 1.00f, 0.90f, 1.0f },
+        { 2.99f, 0.80f, 0.70f, 1.0f },
+        { 4.01f, 0.50f, 0.50f, 1.0f },
+        { 5.03f, 0.30f, 0.34f, 1.0f },
+        { 6.06f, 0.18f, 0.24f, 1.0f },
+        { 7.10f, 0.10f, 0.16f, 1.0f },
+    };
+
+    const Mode kDayanTin[] = {
+        { 1.00f, 0.12f, 1.00f, 1.0f },
+        { 2.00f, 0.70f, 0.85f, 1.0f },
+        { 2.99f, 1.00f, 0.70f, 1.0f },
+        { 4.01f, 0.75f, 0.55f, 1.0f },
+        { 5.03f, 0.50f, 0.40f, 1.0f },
+        { 6.06f, 0.30f, 0.28f, 1.0f },
+        { 7.10f, 0.18f, 0.18f, 1.0f },
+    };
+
+    const Mode kDayanTun[] = {
+        { 1.00f, 1.00f, 1.00f, 1.0f },
+        { 2.00f, 0.35f, 0.55f, 1.0f },
+        { 3.00f, 0.12f, 0.35f, 1.0f },
+        { 4.01f, 0.05f, 0.20f, 1.0f },
+    };
+
+    // заглушённый: пальцы остаются на коже, моды слегка «разъезжаются»
+    const Mode kDayanTe[] = {
+        { 1.00f, 0.60f, 1.00f, 1.0f },
+        { 1.92f, 1.00f, 0.80f, 1.0f },
+        { 2.84f, 0.80f, 0.60f, 1.0f },
+        { 3.78f, 0.50f, 0.45f, 1.0f },
+        { 4.70f, 0.30f, 0.30f, 1.0f },
+    };
+
+    // ---------------------------------------------------------------------------
+    //  Баян (левая, басовая голова табла): спектр заметно негармонический.
+    // ---------------------------------------------------------------------------
+    const Mode kBayanGe[] = {
+        { 1.00f, 1.00f, 1.00f, 1.0f },
+        { 1.59f, 0.42f, 0.45f, 1.0f },
+        { 2.14f, 0.28f, 0.30f, 1.0f },
+        { 2.65f, 0.16f, 0.20f, 0.8f },
+        { 3.16f, 0.10f, 0.14f, 0.8f },
+    };
+
+    const Mode kBayanKa[] = {
+        { 1.00f, 0.60f, 1.00f, 0.0f },
+        { 1.70f, 1.00f, 0.80f, 0.0f },
+        { 2.30f, 0.70f, 0.60f, 0.0f },
+        { 3.00f, 0.40f, 0.40f, 0.0f },
+    };
+
+    // ---------------------------------------------------------------------------
+    //  Дхолак: обычные мембранные моды (Бессель: 1, 1.59, 2.14, 2.30, 2.65, 2.92)
+    //  без сьяхи, поэтому звук менее «тональный», чем у табла.
+    // ---------------------------------------------------------------------------
+    const Mode kDholakTrebleNa[] = {
+        { 1.00f, 0.80f, 1.00f, 1.0f },
+        { 1.59f, 1.00f, 0.80f, 1.0f },
+        { 2.14f, 0.70f, 0.65f, 1.0f },
+        { 2.30f, 0.50f, 0.60f, 1.0f },
+        { 2.65f, 0.40f, 0.45f, 1.0f },
+        { 2.92f, 0.30f, 0.40f, 1.0f },
+    };
+
+    const Mode kDholakTrebleTin[] = {
+        { 1.00f, 1.00f, 1.00f, 1.0f },
+        { 1.59f, 0.35f, 0.60f, 1.0f },
+        { 2.14f, 0.20f, 0.45f, 1.0f },
+        { 2.30f, 0.15f, 0.40f, 1.0f },
+        { 2.65f, 0.10f, 0.30f, 1.0f },
+    };
+
+    const Mode kDholakTrebleTe[] = {
+        { 1.00f, 0.70f, 1.00f, 1.0f },
+        { 1.59f, 1.00f, 0.85f, 1.0f },
+        { 2.14f, 0.80f, 0.70f, 1.0f },
+        { 2.65f, 0.50f, 0.50f, 1.0f },
+    };
+
+    const Mode kDholakBassGe[] = {
+        { 1.00f, 1.00f, 1.00f, 1.0f },
+        { 1.59f, 0.55f, 0.55f, 1.0f },
+        { 2.14f, 0.40f, 0.38f, 1.0f },
+        { 2.30f, 0.25f, 0.30f, 1.0f },
+        { 2.65f, 0.20f, 0.25f, 1.0f },
+        { 2.92f, 0.12f, 0.20f, 1.0f },
+    };
+
+    const Mode kDholakBassKa[] = {
+        { 1.00f, 0.70f, 1.00f, 0.0f },
+        { 1.59f, 1.00f, 0.80f, 0.0f },
+        { 2.14f, 0.70f, 0.60f, 0.0f },
+        { 2.65f, 0.45f, 0.45f, 0.0f },
+    };
+
+
+    // ---------------------------------------------------------------------------
+    //  Определения слоёв-ударов
+    // ---------------------------------------------------------------------------
+    Layer tabla_treble_layer (Stroke s)
+    {
+        switch (s)
+        {
+            case Stroke::Tin:
+                return { kDayanTin, mode_count(kDayanTin), 0.80f,
+                    { 0.30f, 0.010f, 0.0f, 0.1f },
+                    { 5200.0f, 1.6f, 0.0035f, 0.20f }, 1.0f };
+            case Stroke::Tun:
+                return { kDayanTun, mode_count(kDayanTun), 1.10f,
+                    { 0.45f, 0.020f, 0.0f, 0.1f },
+                    { 2200.0f, 1.0f, 0.0050f, 0.10f }, 1.0f };
+            case Stroke::Te:
+                return { kDayanTe, mode_count(kDayanTe), 0.10f,
+                    { 0.20f, 0.008f, 0.0f, 0.1f },
+                    { 3200.0f, 1.3f, 0.0060f, 0.55f }, 0.85f };
+            case Stroke::Na:
+            default:
+                return { kDayanNa, mode_count(kDayanNa), 0.95f,
+                    { 0.35f, 0.012f, 0.0f, 0.1f },
+                    { 4200.0f, 1.4f, 0.0040f, 0.22f }, 1.0f };
+        }
+    }
+
+    Layer tabla_bass_layer (Stroke s)
+    {
+        if (s == Stroke::Ka)
+            return { kBayanKa, mode_count(kBayanKa), 0.075f,
+                { 0.40f, 0.008f, 0.0f, 0.05f },
+                { 1300.0f, 0.8f, 0.0070f, 0.75f }, 0.85f };
+
+                return { kBayanGe, mode_count(kBayanGe), 0.55f,
+                    { 0.60f, 0.012f, 2.5f, 0.10f },
+                    { 700.0f, 0.7f, 0.0080f, 0.18f }, 0.95f };
+    }
+
+    Layer dholak_treble_layer (Stroke s)
+    {
+        switch (s)
+        {
+            case Stroke::Tin:
+            case Stroke::Tun:
+                return { kDholakTrebleTin, mode_count(kDholakTrebleTin), 0.42f,
+                    { 0.50f, 0.018f, 0.0f, 0.1f },
+                    { 2600.0f, 1.0f, 0.0050f, 0.20f }, 1.0f };
+            case Stroke::Te:
+                return { kDholakTrebleTe, mode_count(kDholakTrebleTe), 0.07f,
+                    { 0.30f, 0.010f, 0.0f, 0.1f },
+                    { 3500.0f, 1.0f, 0.0060f, 0.70f }, 0.85f };
+            case Stroke::Na:
+            default:
+                return { kDholakTrebleNa, mode_count(kDholakTrebleNa), 0.30f,
+                    { 0.60f, 0.020f, 0.0f, 0.1f },
+                    { 2800.0f, 1.2f, 0.0045f, 0.35f }, 1.0f };
+        }
+    }
+
+    Layer dholak_bass_layer (Stroke s)
+    {
+        if (s == Stroke::Ka)
+            return { kDholakBassKa, mode_count(kDholakBassKa), 0.09f,
+                { 0.50f, 0.010f, 0.0f, 0.05f },
+                { 950.0f, 0.7f, 0.0080f, 0.80f }, 0.85f };
+
+                return { kDholakBassGe, mode_count(kDholakBassGe), 0.60f,
+                    { 1.20f, 0.025f, 1.0f, 0.08f },
+                    { 600.0f, 0.7f, 0.0100f, 0.20f }, 1.0f };
+    }
+
+
+    struct ActiveLayer
+    {
+        Layer def;
+        float f0;
+        float t60;
+        float level;
+        uint32_t seed;
+    };
+
+
+    // ---------------------------------------------------------------------------
+    //  Один слой: банк затухающих синусоид (каждая мода = 2 слегка расстроенных
+    //  осциллятора -> живые биения) + полосовой шумовой «шлепок».
+    // ---------------------------------------------------------------------------
+    void render_layer_add (float* out, int n, int sr, const ActiveLayer& A, float beat, float snap)
+    {
+        constexpr int kMaxModes = 12;
+
+        struct Osc
+        {
+            double ph1 = 0.0, ph2 = 0.0;
+            float  freq = 0.0f;
+            float  amp = 0.0f;
+            float  env = 1.0f;
+            float  env_k = 1.0f;
+            float  detune = 1.0f;
+            float  glide = 1.0f;
+        };
+
+        const Layer& L = A.def;
+        const float dt = 1.0f / static_cast<float>(sr);
+        const float tau_scale = A.t60 / 6.908f;   // ln(1000): -60 dB
+        const float max_freq = 0.45f * static_cast<float>(sr);
+
+        Osc osc[kMaxModes];
+        int count = 0;
+
+        for (int m = 0; m < L.n_modes && count < kMaxModes; ++m)
+        {
+            const float f = A.f0 * L.modes[m].ratio;
+            if (f >= max_freq)
+                continue;
+
+            Osc& o = osc[count++];
+            o.freq  = f;
+            o.amp   = L.modes[m].amp * A.level;
+            const float tau = std::max(L.modes[m].tau * tau_scale, 0.0005f);
+            o.env_k = std::exp(-dt / tau);
+            o.glide = L.modes[m].glide;
+
+            const float dir = (m & 1) ? -1.0f : 1.0f;
+            const float d_hz = beat * dir * (0.35f + 0.22f * static_cast<float>(m));
+            o.detune = 1.0f + d_hz / f;
+            o.ph2 = 0.37 * static_cast<double>(m + 1);   // разные стартовые фазы второго осциллятора
+            o.ph2 -= std::floor(o.ph2);
+        }
+
+        const float attack_inv = 1.0f / 0.0004f;
+        const PitchCurve& P = L.pitch;
+        const double two_pi = 6.283185307179586;
+
+        for (int i = 0; i < n; ++i)
+        {
+            const float t = static_cast<float>(i) * dt;
+
+            const float semis = P.drop * std::exp(-t / P.drop_tau)
+            + P.rise * (1.0f - std::exp(-t / P.rise_tau));
+            const float mult = std::exp2(semis * (1.0f / 12.0f));
+
+            float sum = 0.0f;
+
+            for (int k = 0; k < count; ++k)
+            {
+                Osc& o = osc[k];
+
+                const float g = (o.glide >= 0.999f) ? mult : (o.glide <= 0.001f ? 1.0f : std::pow(mult, o.glide));
+                const double inc = static_cast<double>(o.freq * g * dt);
+
+                o.ph1 += inc;
+                o.ph2 += inc * static_cast<double>(o.detune);
+                o.ph1 -= std::floor(o.ph1);
+                o.ph2 -= std::floor(o.ph2);
+
+                const float s = 0.7f * static_cast<float>(std::sin(two_pi * o.ph1))
+                + 0.3f * static_cast<float>(std::sin(two_pi * o.ph2));
+
+                sum += s * o.amp * o.env;
+                o.env *= o.env_k;
+            }
+
+            const float att = std::min(1.0f, t * attack_inv);
+            out[i] += sum * att;
+        }
+
+        // ударный шум (ладонь / подушечки пальцев)
+        if (L.slap.level > 0.0f && snap > 0.0f)
+        {
+            Biquad bp;
+            bp.bandpass(static_cast<float>(sr), std::clamp(L.slap.freq, 80.0f, max_freq), L.slap.q);
+
+            uint32_t ns = A.seed ^ 0x9E3779B9u;
+            if (ns == 0) ns = 1;
+
+            const float k = std::exp(-dt / L.slap.tau);
+            const int len = std::min(n, static_cast<int>(static_cast<float>(sr) * L.slap.tau * 14.0f) + 1);
+            const float noise_gain = L.slap.level * snap * A.level * 3.0f;   // компенсация узкой полосы
+            float env = 1.0f;
+
+            for (int i = 0; i < len; ++i)
+            {
+                const float t = static_cast<float>(i) * dt;
+                const float att = std::min(1.0f, t / 0.00015f);
+
+                out[i] += bp.process(get_deterministic_noise(ns)) * env * att * noise_gain;
+                env *= k;
+            }
+        }
+    }
+
+
+    juce::AudioBuffer<float>* mix_layers (const ActiveLayer* layers, int count, int sr,
+                                          float beat, float snap, float tone, float drive, float gain)
+    {
+        float max_t60 = 0.05f;
+        for (int i = 0; i < count; ++i)
+            max_t60 = std::max(max_t60, layers[i].t60);
+
+        int n = static_cast<int>(static_cast<float>(sr) * max_t60 * 1.05f);
+        if (n < 128)
+            n = 128;
+
+        auto* buffer = new juce::AudioBuffer<float>(1, n);
+        float* data = buffer->getWritePointer(0);
+
+        for (int i = 0; i < n; ++i)
+            data[i] = 0.0f;
+
+        for (int i = 0; i < count; ++i)
+            render_layer_add(data, n, sr, layers[i], beat, snap);
+
+        // ФНЧ
+        tone = std::clamp(tone, 500.0f, 0.45f * static_cast<float>(sr));
+        const float dt = 1.0f / static_cast<float>(sr);
+        const float rc = 1.0f / (kTwoPi * tone);
+        const float alpha = dt / (rc + dt);
+        float lp = 0.0f;
+
+        float peak = 0.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            lp += alpha * (data[i] - lp);
+            data[i] = lp;
+            peak = std::max(peak, std::fabs(lp));
+        }
+
+        // нормализация, чтобы все удары имели сопоставимую громкость
+        const float norm = (peak > 1.0e-6f) ? (1.0f / peak) : 1.0f;
+        const float drv = std::max(drive, 0.05f);
+        const float drv_norm = 1.0f / std::tanh(drv);
+
+        for (int i = 0; i < n; ++i)
+        {
+            float s = std::tanh(data[i] * norm * drv) * drv_norm * gain;
+            if (!std::isfinite(s))
+                s = 0.0f;
+            data[i] = s;
+        }
+
+        apply_buffer_fadeout(buffer, sr, 0.006f);
+        return buffer;
+    }
+
+
+    std::string formula_name (const std::string& s)
+    {
+        const size_t p = s.find('(');
+        std::string n = trim(p == std::string::npos ? s : s.substr(0, p));
+
+        std::transform(n.begin(), n.end(), n.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return n;
+    }
+
+    Stroke stroke_from_name (const std::string& name, size_t prefix_len)
+    {
+        std::string suffix = (name.size() > prefix_len) ? name.substr(prefix_len) : std::string();
+        if (!suffix.empty() && suffix[0] == '_')
+            suffix.erase(0, 1);
+
+        if (suffix == "na")                          return Stroke::Na;
+        if (suffix == "tin")                         return Stroke::Tin;
+        if (suffix == "tun")                         return Stroke::Tun;
+        if (suffix == "te" || suffix == "tit" || suffix == "ti")
+            return Stroke::Te;
+        if (suffix == "ge" || suffix == "ghe")       return Stroke::Ge;
+        if (suffix == "ka" || suffix == "kat")       return Stroke::Ka;
+        if (suffix == "dhin")                        return Stroke::Dhin;
+
+        return Stroke::Dha;
+    }
+
+
+    struct CommonParams
+    {
+        float freq, bfreq, decay, bdecay, bend, bend_time, snap, beat, bal, tone, drive, gain;
+        bool has_decay = false, has_bdecay = false, has_bend = false, has_bend_time = false;
+    };
+
+    CommonParams read_common (const std::string& formula_str, float def_freq, float def_bfreq)
+    {
+        CommonParams c {};
+        c.freq = def_freq;
+        c.bfreq = def_bfreq;
+        c.decay = 0.0f;
+        c.bdecay = 0.0f;
+        c.bend = 0.0f;
+        c.bend_time = 0.0f;
+        c.snap = 1.0f;
+        c.beat = 1.0f;
+        c.bal = 1.0f;
+        c.tone = 9000.0f;
+        c.drive = 1.15f;
+        c.gain = 0.9f;
+
+        std::map<std::string, float> p = parse_synth_params(formula_str);
+
+        if (p.count("freq"))      c.freq = p["freq"];
+        if (p.count("bfreq"))     c.bfreq = p["bfreq"];
+        if (p.count("decay"))     { c.decay = p["decay"];         c.has_decay = true; }
+        if (p.count("bdecay"))    { c.bdecay = p["bdecay"];       c.has_bdecay = true; }
+        if (p.count("bend"))      { c.bend = p["bend"];           c.has_bend = true; }
+        if (p.count("bend_time")) { c.bend_time = p["bend_time"]; c.has_bend_time = true; }
+        if (p.count("snap"))      c.snap = p["snap"];
+        if (p.count("beat"))      c.beat = p["beat"];
+        if (p.count("bal"))       c.bal = p["bal"];
+        if (p.count("tone"))      c.tone = p["tone"];
+        if (p.count("drive"))     c.drive = p["drive"];
+        if (p.count("gain"))      c.gain = p["gain"];
+
+        c.freq   = std::clamp(c.freq, 40.0f, 2500.0f);
+        c.bfreq  = std::clamp(c.bfreq, 30.0f, 500.0f);
+        c.decay  = std::clamp(c.decay, 0.0f, 4.0f);
+        c.bdecay = std::clamp(c.bdecay, 0.0f, 4.0f);
+        c.snap   = std::clamp(c.snap, 0.0f, 2.0f);
+        c.beat   = std::clamp(c.beat, 0.0f, 3.0f);
+        c.bal    = std::clamp(c.bal, 0.0f, 3.0f);
+        c.drive  = std::clamp(c.drive, 0.1f, 8.0f);
+        c.gain   = std::clamp(c.gain, 0.0f, 2.0f);
+
+        return c;
+    }
+
+    void add_treble (std::vector<ActiveLayer>& v, Layer def, const CommonParams& c, uint32_t seed)
+    {
+        ActiveLayer a { def, c.freq, def.t60, def.level, seed };
+        if (c.has_decay && c.decay >= 0.02f)
+            a.t60 = c.decay;
+        v.push_back(a);
+    }
+
+    void add_bass (std::vector<ActiveLayer>& v, Layer def, const CommonParams& c, float bal, uint32_t seed)
+    {
+        if (c.has_bend && def.pitch.rise != 0.0f)
+            def.pitch.rise = c.bend;
+        if (c.has_bend_time && c.bend_time >= 0.005f)
+            def.pitch.rise_tau = c.bend_time;
+
+        ActiveLayer a { def, c.bfreq, def.t60, def.level * bal, seed };
+        if (c.has_bdecay && c.bdecay >= 0.02f)
+            a.t60 = c.bdecay;
+        v.push_back(a);
+    }
+
+} // namespace indian_drums
+
+
+juce::AudioBuffer<float>* render_tabla (const std::string& formula_str, int samplerate)
+{
+    using namespace indian_drums;
+
+    if (samplerate <= 0)
+        samplerate = 48000;
+
+    const std::string name = formula_name(formula_str);
+    const Stroke stroke = stroke_from_name(name, 5);   // "tabla"
+
+    const CommonParams c = read_common(formula_str, 165.0f, 100.0f);
+
+    std::vector<ActiveLayer> layers;
+
+    switch (stroke)
+    {
+        case Stroke::Na:   add_treble(layers, tabla_treble_layer(Stroke::Na),  c, 0x1111u); break;
+        case Stroke::Tin:  add_treble(layers, tabla_treble_layer(Stroke::Tin), c, 0x2222u); break;
+        case Stroke::Tun:  add_treble(layers, tabla_treble_layer(Stroke::Tun), c, 0x3333u); break;
+        case Stroke::Te:   add_treble(layers, tabla_treble_layer(Stroke::Te),  c, 0x4444u); break;
+        case Stroke::Ge:   add_bass  (layers, tabla_bass_layer(Stroke::Ge),    c, 1.0f, 0x5555u); break;
+        case Stroke::Ka:   add_bass  (layers, tabla_bass_layer(Stroke::Ka),    c, 1.0f, 0x6666u); break;
+        case Stroke::Dhin:
+            add_treble(layers, tabla_treble_layer(Stroke::Tin), c, 0x7777u);
+            add_bass  (layers, tabla_bass_layer(Stroke::Ge),    c, c.bal * 1.1f, 0x8888u);
+            break;
+        case Stroke::Dha:
+        default:
+            add_treble(layers, tabla_treble_layer(Stroke::Na),  c, 0x9999u);
+            add_bass  (layers, tabla_bass_layer(Stroke::Ge),    c, c.bal * 1.1f, 0xAAAAu);
+            break;
+    }
+
+    return mix_layers(layers.data(), static_cast<int>(layers.size()), samplerate,
+                      c.beat, c.snap, c.tone, c.drive, c.gain);
+}
+
+
+juce::AudioBuffer<float>* render_dholak (const std::string& formula_str, int samplerate)
+{
+    using namespace indian_drums;
+
+    if (samplerate <= 0)
+        samplerate = 48000;
+
+    const std::string name = formula_name(formula_str);
+    const Stroke stroke = stroke_from_name(name, 6);   // "dholak"
+
+    const CommonParams c = read_common(formula_str, 310.0f, 82.0f);
+
+    std::vector<ActiveLayer> layers;
+
+    switch (stroke)
+    {
+        case Stroke::Na:   add_treble(layers, dholak_treble_layer(Stroke::Na),  c, 0x1212u); break;
+        case Stroke::Tin:
+        case Stroke::Tun:  add_treble(layers, dholak_treble_layer(Stroke::Tin), c, 0x2323u); break;
+        case Stroke::Te:   add_treble(layers, dholak_treble_layer(Stroke::Te),  c, 0x3434u); break;
+        case Stroke::Ge:   add_bass  (layers, dholak_bass_layer(Stroke::Ge),    c, 1.0f, 0x4545u); break;
+        case Stroke::Ka:   add_bass  (layers, dholak_bass_layer(Stroke::Ka),    c, 1.0f, 0x5656u); break;
+        case Stroke::Dhin:
+            add_treble(layers, dholak_treble_layer(Stroke::Tin), c, 0x6767u);
+            add_bass  (layers, dholak_bass_layer(Stroke::Ge),    c, c.bal * 1.1f, 0x7878u);
+            break;
+        case Stroke::Dha:
+        default:
+            add_treble(layers, dholak_treble_layer(Stroke::Na),  c, 0x8989u);
+            add_bass  (layers, dholak_bass_layer(Stroke::Ge),    c, c.bal * 1.1f, 0x9A9Au);
+            break;
+    }
+
+    return mix_layers(layers.data(), static_cast<int>(layers.size()), samplerate,
+                      c.beat, c.snap, c.tone, c.drive, c.gain);
 }
 
 
@@ -2785,6 +3394,12 @@ juce::AudioBuffer<float>* render_synth_sample(const std::string& filename, int s
 
     if (formula_str.rfind("indian_fm(", 0) == 0)
         return render_indian_fm(formula_str, session_samplerate);
+
+    if (formula_str.rfind("tabla(", 0) == 0 || formula_str.rfind("tabla_", 0) == 0)
+        return render_tabla(formula_str, session_samplerate);
+
+    if (formula_str.rfind("dholak(", 0) == 0 || formula_str.rfind("dholak_", 0) == 0)
+        return render_dholak(formula_str, session_samplerate);
 
 
     return nullptr;
