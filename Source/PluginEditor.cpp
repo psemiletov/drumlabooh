@@ -1540,7 +1540,7 @@ valueTreeState (vts)
   addAndMakeVisible (l_velocity_sensitivity);
   l_velocity_sensitivity.setText (vel_text, juce::dontSendNotification);
   l_velocity_sensitivity.setSize (vel_text_w, 32);
-  l_velocity_sensitivity.setTopLeftPostion (l_base_note.getX(), sl_base_note.getBottom() + YFILLER);
+  l_velocity_sensitivity.setTopLeftPosition (l_base_note.getX(), sl_base_note.getBottom() + YFILLER);
   l_velocity_sensitivity.setTooltip ("Controls how much MIDI velocity affects volume\n0 = full volume regardless of velocity, 1 = full dynamics\nCloser to zero means less volume drop on soft notes");
 
   addAndMakeVisible (sl_velocity_sensitivity);

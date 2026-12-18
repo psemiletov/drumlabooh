@@ -2710,527 +2710,653 @@ juce::AudioBuffer<float>* render_indian_fm(const std::string& formula_str, int s
 //  Использует то, что уже есть в модуле: parse_synth_params, trim, Biquad,
 //  get_deterministic_noise, apply_buffer_fadeout, kPi, kTwoPi.
 //
-//  Формулы:
-//    tabla(...)            = dha  (дайан Na + баян Ge)
-//    tabla_na(...)         дайан, удар по краю, звонкий, гармонический
-//    tabla_tin(...)        дайан, светлее, акцент на 2-3 гармониках
-//    tabla_tun(...)        дайан, центр, тональный, с основным тоном
-//    tabla_te(...)         дайан, заглушённый (te / tit)
-//    tabla_ge(...)         баян, открытый, с глиссандо
-//    tabla_ka(...)         баян, глухой шлепок
-//    tabla_dha(...)        na + ge
-//    tabla_dhin(...)       tin + ge
+//  Пара барабанов:
+//    dayan  -- малый, высокий (правая рука), он же "tabla" в узком смысле
+//    bayan  -- большой, низкий (левая рука), он же "baya" / "dagga"
 //
-//    dholak(...)           = dha  (высокая голова + басовая голова)
-//    dholak_na / _tin / _te / _ge / _ka / _dha / _dhin  -- то же самое
+//  Формулы (суффикс = bol, т.е. вид удара):
+//    tabla(...)  tabla_dha(...)   na + ge, оба барабана
+//    tabla_dhin(...)              tin + ge
+//    tabla_na / _tin / _tun / _te / _ti   только дайан
+//    tabla_ge / _ka                       только баян
 //
-//  Параметры (все необязательные):
-//    freq       основной тон высокой головы, Hz  (tabla 165, dholak 310)
-//    bfreq      основной тон басовой головы, Hz  (tabla 100, dholak 82)
-//    decay      T60 высокой головы, сек (переопределяет значение удара)
-//    bdecay     T60 басовой головы, сек
-//    bend       подъём питча баса за время удара, полутоны (<0 = падение)
-//    bend_time  постоянная времени этого подъёма, сек
-//    snap       громкость ударного шума (щелчок ладони/пальца), 0..2
-//    beat       «живость»: расщепление мод (биения), 0..3
-//    bal        баланс бас/верх в dha и dhin
-//    tone       срез ФНЧ на выходе, Hz
-//    drive      мягкое насыщение (1 = почти линейно)
-//    gain       выходной уровень
-// ===========================================================================
+//    dayan(...)  = tabla_na(...),  dayan_tin / dayan_tun / dayan_te / dayan_ti ...
+//    bayan(...)  baya(...)  dagga(...) = tabla_ge(...),  bayan_ka ...
+//
+//    dholak(...) dholak_na / _tin / _te / _ge / _ka / _dha / _dhin
+//
+//  Строй пары:
+//    freq       основной тон дайана ("Sa"), Hz           (tabla 165, dholak 310)
+//    bratio     тон баяна = freq * bratio                (tabla 0.5 = октава ниже,
+//                                                         0.667 = квинта, 0.75 = кварта)
+//    bfreq      тон баяна напрямую, Hz (перекрывает bratio)
+//    tune       транспонирование всей пары, полутоны
+//
+//  Дайан / баян по отдельности:
+//    decay / bdecay     T60 дайана / баяна, сек
+//    dlevel / bal       громкость дайана / баяна в паре
+//    bend, bend_time    подъём питча баяна (ладонь), полутоны / сек (<0 = падение)
+//    boom               «корпус» баяна: долгий неглиссандирующий резонанс, 0..2
+//    sympathy           сочувственный резонанс второго барабана при ударе по одному, 0..0.5
+//
+//  Общие:
+//    snap  beat  tone  drive  gain
+// // ===========================================================================
 
 namespace indian_drums
 {
 
-    struct Mode
+struct Mode
+{
+    float ratio;   // отношение частоты к основному тону головы
+    float amp;     // относительная амплитуда
+    float tau;     // относительное время затухания (1.0 = самая долгая мода)
+    float glide;   // 0..1: насколько мода следует за питч-кривой
+};
+
+struct PitchCurve
+{
+    float drop;       // полутоны: быстрый спад после удара (tension modulation)
+    float drop_tau;   // сек
+    float rise;       // полутоны: медленный сдвиг (давление ладони на баян)
+    float rise_tau;   // сек
+};
+
+struct Slap
+{
+    float freq;    // центр полосы шума, Hz
+    float q;
+    float tau;     // сек
+    float level;   // 0 = выключено
+};
+
+struct Layer
+{
+    const Mode* modes;
+    int n_modes;
+    float t60;           // сек, время спада самой долгой моды до -60 dB
+    PitchCurve pitch;
+    Slap slap;
+    float level;         // относительная громкость слоя
+};
+
+enum class Stroke { Na, Tin, Tun, Te, Ti, Ge, Ka, Dha, Dhin };
+
+template <size_t N>
+constexpr int mode_count (const Mode (&)[N]) { return static_cast<int>(N); }
+
+
+// ---------------------------------------------------------------------------
+//  Дайан (правая, высокая голова табла).
+//  Сьяхи (чёрный круг) делает спектр почти гармоническим: 1 : 2 : 3 : 4 ...
+//  Na/Tin -- «недостающая» основа: слышимая высота держится на 2-3 гармониках.
+// ---------------------------------------------------------------------------
+const Mode kDayanNa[] = {
+    { 1.00f, 0.30f, 1.00f, 1.0f },
+    { 2.00f, 1.00f, 0.90f, 1.0f },
+    { 2.99f, 0.80f, 0.70f, 1.0f },
+    { 4.01f, 0.50f, 0.50f, 1.0f },
+    { 5.03f, 0.30f, 0.34f, 1.0f },
+    { 6.06f, 0.18f, 0.24f, 1.0f },
+    { 7.10f, 0.10f, 0.16f, 1.0f },
+};
+
+const Mode kDayanTin[] = {
+    { 1.00f, 0.12f, 1.00f, 1.0f },
+    { 2.00f, 0.70f, 0.85f, 1.0f },
+    { 2.99f, 1.00f, 0.70f, 1.0f },
+    { 4.01f, 0.75f, 0.55f, 1.0f },
+    { 5.03f, 0.50f, 0.40f, 1.0f },
+    { 6.06f, 0.30f, 0.28f, 1.0f },
+    { 7.10f, 0.18f, 0.18f, 1.0f },
+};
+
+const Mode kDayanTun[] = {
+    { 1.00f, 1.00f, 1.00f, 1.0f },
+    { 2.00f, 0.35f, 0.55f, 1.0f },
+    { 3.00f, 0.12f, 0.35f, 1.0f },
+    { 4.01f, 0.05f, 0.20f, 1.0f },
+};
+
+// заглушённый: пальцы остаются на коже, моды слегка «разъезжаются»
+const Mode kDayanTe[] = {
+    { 1.00f, 0.60f, 1.00f, 1.0f },
+    { 1.92f, 1.00f, 0.80f, 1.0f },
+    { 2.84f, 0.80f, 0.60f, 1.0f },
+    { 3.78f, 0.50f, 0.45f, 1.0f },
+    { 4.70f, 0.30f, 0.30f, 1.0f },
+};
+
+// лёгкий удар кончиком указательного пальца: сухо, тонально, коротко (ti / ra)
+const Mode kDayanTi[] = {
+    { 1.00f, 0.50f, 1.00f, 1.0f },
+    { 2.00f, 1.00f, 0.85f, 1.0f },
+    { 3.00f, 0.70f, 0.65f, 1.0f },
+    { 4.01f, 0.40f, 0.45f, 1.0f },
+    { 5.03f, 0.20f, 0.30f, 1.0f },
+};
+
+// ---------------------------------------------------------------------------
+//  Баян (левая, басовая голова табла): спектр заметно негармонический.
+// ---------------------------------------------------------------------------
+const Mode kBayanGe[] = {
+    { 1.00f, 1.00f, 1.00f, 1.0f },
+    { 1.59f, 0.42f, 0.45f, 1.0f },
+    { 2.14f, 0.28f, 0.30f, 1.0f },
+    { 2.65f, 0.16f, 0.20f, 0.8f },
+    { 3.16f, 0.10f, 0.14f, 0.8f },
+};
+
+const Mode kBayanKa[] = {
+    { 1.00f, 0.60f, 1.00f, 0.0f },
+    { 1.70f, 1.00f, 0.80f, 0.0f },
+    { 2.30f, 0.70f, 0.60f, 0.0f },
+    { 3.00f, 0.40f, 0.40f, 0.0f },
+};
+
+// «корпус» баяна (медный / глиняный котёл): долгий резонанс чуть ниже
+// основного тона барабана; не следует за глиссандо -> живое покачивание
+const Mode kBayanShell[] = {
+    { 0.93f, 1.00f, 1.00f, 0.0f },
+    { 1.86f, 0.25f, 0.55f, 0.0f },
+};
+
+// сочувственный резонанс «молчащего» барабана пары
+const Mode kSympDayan[] = {
+    { 1.00f, 0.60f, 1.00f, 0.0f },
+    { 2.00f, 1.00f, 0.80f, 0.0f },
+    { 3.00f, 0.50f, 0.60f, 0.0f },
+};
+
+const Mode kSympBayan[] = {
+    { 1.00f, 1.00f, 1.00f, 0.0f },
+    { 1.59f, 0.30f, 0.50f, 0.0f },
+};
+
+// ---------------------------------------------------------------------------
+//  Дхолак: обычные мембранные моды (Бессель: 1, 1.59, 2.14, 2.30, 2.65, 2.92)
+//  без сьяхи, поэтому звук менее «тональный», чем у табла.
+// ---------------------------------------------------------------------------
+const Mode kDholakTrebleNa[] = {
+    { 1.00f, 0.80f, 1.00f, 1.0f },
+    { 1.59f, 1.00f, 0.80f, 1.0f },
+    { 2.14f, 0.70f, 0.65f, 1.0f },
+    { 2.30f, 0.50f, 0.60f, 1.0f },
+    { 2.65f, 0.40f, 0.45f, 1.0f },
+    { 2.92f, 0.30f, 0.40f, 1.0f },
+};
+
+const Mode kDholakTrebleTin[] = {
+    { 1.00f, 1.00f, 1.00f, 1.0f },
+    { 1.59f, 0.35f, 0.60f, 1.0f },
+    { 2.14f, 0.20f, 0.45f, 1.0f },
+    { 2.30f, 0.15f, 0.40f, 1.0f },
+    { 2.65f, 0.10f, 0.30f, 1.0f },
+};
+
+const Mode kDholakTrebleTe[] = {
+    { 1.00f, 0.70f, 1.00f, 1.0f },
+    { 1.59f, 1.00f, 0.85f, 1.0f },
+    { 2.14f, 0.80f, 0.70f, 1.0f },
+    { 2.65f, 0.50f, 0.50f, 1.0f },
+};
+
+const Mode kDholakBassGe[] = {
+    { 1.00f, 1.00f, 1.00f, 1.0f },
+    { 1.59f, 0.55f, 0.55f, 1.0f },
+    { 2.14f, 0.40f, 0.38f, 1.0f },
+    { 2.30f, 0.25f, 0.30f, 1.0f },
+    { 2.65f, 0.20f, 0.25f, 1.0f },
+    { 2.92f, 0.12f, 0.20f, 1.0f },
+};
+
+const Mode kDholakBassKa[] = {
+    { 1.00f, 0.70f, 1.00f, 0.0f },
+    { 1.59f, 1.00f, 0.80f, 0.0f },
+    { 2.14f, 0.70f, 0.60f, 0.0f },
+    { 2.65f, 0.45f, 0.45f, 0.0f },
+};
+
+
+// ---------------------------------------------------------------------------
+//  Определения слоёв-ударов
+// ---------------------------------------------------------------------------
+Layer tabla_treble_layer (Stroke s)
+{
+    switch (s)
     {
-        float ratio;   // отношение частоты к основному тону головы
-        float amp;     // относительная амплитуда
-        float tau;     // относительное время затухания (1.0 = самая долгая мода)
-        float glide;   // 0..1: насколько мода следует за питч-кривой
-    };
+        case Stroke::Tin:
+            return { kDayanTin, mode_count(kDayanTin), 0.80f,
+                     { 0.30f, 0.010f, 0.0f, 0.1f },
+                     { 5200.0f, 1.6f, 0.0035f, 0.20f }, 1.0f };
+        case Stroke::Tun:
+            return { kDayanTun, mode_count(kDayanTun), 1.10f,
+                     { 0.45f, 0.020f, 0.0f, 0.1f },
+                     { 2200.0f, 1.0f, 0.0050f, 0.10f }, 1.0f };
+        case Stroke::Ti:
+            return { kDayanTi, mode_count(kDayanTi), 0.15f,
+                     { 0.15f, 0.008f, 0.0f, 0.1f },
+                     { 4500.0f, 1.4f, 0.0030f, 0.35f }, 0.70f };
+        case Stroke::Te:
+            return { kDayanTe, mode_count(kDayanTe), 0.10f,
+                     { 0.20f, 0.008f, 0.0f, 0.1f },
+                     { 3200.0f, 1.3f, 0.0060f, 0.55f }, 0.85f };
+        case Stroke::Na:
+        default:
+            return { kDayanNa, mode_count(kDayanNa), 0.95f,
+                     { 0.35f, 0.012f, 0.0f, 0.1f },
+                     { 4200.0f, 1.4f, 0.0040f, 0.22f }, 1.0f };
+    }
+}
 
-    struct PitchCurve
+Layer tabla_bass_layer (Stroke s)
+{
+    if (s == Stroke::Ka)
+        return { kBayanKa, mode_count(kBayanKa), 0.075f,
+                 { 0.40f, 0.008f, 0.0f, 0.05f },
+                 { 1300.0f, 0.8f, 0.0070f, 0.75f }, 0.85f };
+
+    return { kBayanGe, mode_count(kBayanGe), 0.65f,
+             { 0.60f, 0.012f, 2.5f, 0.10f },
+             { 700.0f, 0.7f, 0.0080f, 0.18f }, 0.95f };
+}
+
+Layer dholak_treble_layer (Stroke s)
+{
+    switch (s)
     {
-        float drop;       // полутоны: быстрый спад после удара (tension modulation)
-        float drop_tau;   // сек
-        float rise;       // полутоны: медленный сдвиг (давление ладони на баян)
-        float rise_tau;   // сек
-    };
+        case Stroke::Tin:
+        case Stroke::Tun:
+            return { kDholakTrebleTin, mode_count(kDholakTrebleTin), 0.42f,
+                     { 0.50f, 0.018f, 0.0f, 0.1f },
+                     { 2600.0f, 1.0f, 0.0050f, 0.20f }, 1.0f };
+        case Stroke::Te:
+        case Stroke::Ti:
+            return { kDholakTrebleTe, mode_count(kDholakTrebleTe), 0.07f,
+                     { 0.30f, 0.010f, 0.0f, 0.1f },
+                     { 3500.0f, 1.0f, 0.0060f, 0.70f }, 0.85f };
+        case Stroke::Na:
+        default:
+            return { kDholakTrebleNa, mode_count(kDholakTrebleNa), 0.30f,
+                     { 0.60f, 0.020f, 0.0f, 0.1f },
+                     { 2800.0f, 1.2f, 0.0045f, 0.35f }, 1.0f };
+    }
+}
 
-    struct Slap
+Layer dholak_bass_layer (Stroke s)
+{
+    if (s == Stroke::Ka)
+        return { kDholakBassKa, mode_count(kDholakBassKa), 0.09f,
+                 { 0.50f, 0.010f, 0.0f, 0.05f },
+                 { 950.0f, 0.7f, 0.0080f, 0.80f }, 0.85f };
+
+    return { kDholakBassGe, mode_count(kDholakBassGe), 0.60f,
+             { 1.20f, 0.025f, 1.0f, 0.08f },
+             { 600.0f, 0.7f, 0.0100f, 0.20f }, 1.0f };
+}
+
+
+const PitchCurve kNoPitch = { 0.0f, 0.01f, 0.0f, 0.01f };
+const Slap       kNoSlap  = { 1000.0f, 1.0f, 0.01f, 0.0f };
+
+Layer bayan_shell_layer (float t60, float level)
+{
+    return { kBayanShell, mode_count(kBayanShell), t60, kNoPitch, kNoSlap, level };
+}
+
+Layer sympathy_layer (bool dayan, float level)
+{
+    if (dayan)
+        return { kSympDayan, mode_count(kSympDayan), 0.60f, kNoPitch, kNoSlap, level };
+
+    return { kSympBayan, mode_count(kSympBayan), 0.55f, kNoPitch, kNoSlap, level };
+}
+
+
+struct ActiveLayer
+{
+    Layer def;
+    float f0;
+    float t60;
+    float level;
+    uint32_t seed;
+};
+
+
+// ---------------------------------------------------------------------------
+//  Один слой: банк затухающих синусоид (каждая мода = 2 слегка расстроенных
+//  осциллятора -> живые биения) + полосовой шумовой «шлепок».
+// ---------------------------------------------------------------------------
+void render_layer_add (float* out, int n, int sr, const ActiveLayer& A, float beat, float snap)
+{
+    constexpr int kMaxModes = 12;
+
+    struct Osc
     {
-        float freq;    // центр полосы шума, Hz
-        float q;
-        float tau;     // сек
-        float level;   // 0 = выключено
+        double ph1 = 0.0, ph2 = 0.0;
+        float  freq = 0.0f;
+        float  amp = 0.0f;
+        float  env = 1.0f;
+        float  env_k = 1.0f;
+        float  detune = 1.0f;
+        float  glide = 1.0f;
     };
 
-    struct Layer
+    const Layer& L = A.def;
+    const float dt = 1.0f / static_cast<float>(sr);
+    const float tau_scale = A.t60 / 6.908f;   // ln(1000): -60 dB
+    const float max_freq = 0.45f * static_cast<float>(sr);
+
+    Osc osc[kMaxModes];
+    int count = 0;
+
+    for (int m = 0; m < L.n_modes && count < kMaxModes; ++m)
     {
-        const Mode* modes;
-        int n_modes;
-        float t60;           // сек, время спада самой долгой моды до -60 dB
-        PitchCurve pitch;
-        Slap slap;
-        float level;         // относительная громкость слоя
-    };
+        const float f = A.f0 * L.modes[m].ratio;
+        if (f >= max_freq)
+            continue;
 
-    enum class Stroke { Na, Tin, Tun, Te, Ge, Ka, Dha, Dhin };
+        Osc& o = osc[count++];
+        o.freq  = f;
+        o.amp   = L.modes[m].amp * A.level;
+        const float tau = std::max(L.modes[m].tau * tau_scale, 0.0005f);
+        o.env_k = std::exp(-dt / tau);
+        o.glide = L.modes[m].glide;
 
-    template <size_t N>
-    constexpr int mode_count (const Mode (&)[N]) { return static_cast<int>(N); }
-
-
-    // ---------------------------------------------------------------------------
-    //  Дайан (правая, высокая голова табла).
-    //  Сьяхи (чёрный круг) делает спектр почти гармоническим: 1 : 2 : 3 : 4 ...
-    //  Na/Tin -- «недостающая» основа: слышимая высота держится на 2-3 гармониках.
-    // ---------------------------------------------------------------------------
-    const Mode kDayanNa[] = {
-        { 1.00f, 0.30f, 1.00f, 1.0f },
-        { 2.00f, 1.00f, 0.90f, 1.0f },
-        { 2.99f, 0.80f, 0.70f, 1.0f },
-        { 4.01f, 0.50f, 0.50f, 1.0f },
-        { 5.03f, 0.30f, 0.34f, 1.0f },
-        { 6.06f, 0.18f, 0.24f, 1.0f },
-        { 7.10f, 0.10f, 0.16f, 1.0f },
-    };
-
-    const Mode kDayanTin[] = {
-        { 1.00f, 0.12f, 1.00f, 1.0f },
-        { 2.00f, 0.70f, 0.85f, 1.0f },
-        { 2.99f, 1.00f, 0.70f, 1.0f },
-        { 4.01f, 0.75f, 0.55f, 1.0f },
-        { 5.03f, 0.50f, 0.40f, 1.0f },
-        { 6.06f, 0.30f, 0.28f, 1.0f },
-        { 7.10f, 0.18f, 0.18f, 1.0f },
-    };
-
-    const Mode kDayanTun[] = {
-        { 1.00f, 1.00f, 1.00f, 1.0f },
-        { 2.00f, 0.35f, 0.55f, 1.0f },
-        { 3.00f, 0.12f, 0.35f, 1.0f },
-        { 4.01f, 0.05f, 0.20f, 1.0f },
-    };
-
-    // заглушённый: пальцы остаются на коже, моды слегка «разъезжаются»
-    const Mode kDayanTe[] = {
-        { 1.00f, 0.60f, 1.00f, 1.0f },
-        { 1.92f, 1.00f, 0.80f, 1.0f },
-        { 2.84f, 0.80f, 0.60f, 1.0f },
-        { 3.78f, 0.50f, 0.45f, 1.0f },
-        { 4.70f, 0.30f, 0.30f, 1.0f },
-    };
-
-    // ---------------------------------------------------------------------------
-    //  Баян (левая, басовая голова табла): спектр заметно негармонический.
-    // ---------------------------------------------------------------------------
-    const Mode kBayanGe[] = {
-        { 1.00f, 1.00f, 1.00f, 1.0f },
-        { 1.59f, 0.42f, 0.45f, 1.0f },
-        { 2.14f, 0.28f, 0.30f, 1.0f },
-        { 2.65f, 0.16f, 0.20f, 0.8f },
-        { 3.16f, 0.10f, 0.14f, 0.8f },
-    };
-
-    const Mode kBayanKa[] = {
-        { 1.00f, 0.60f, 1.00f, 0.0f },
-        { 1.70f, 1.00f, 0.80f, 0.0f },
-        { 2.30f, 0.70f, 0.60f, 0.0f },
-        { 3.00f, 0.40f, 0.40f, 0.0f },
-    };
-
-    // ---------------------------------------------------------------------------
-    //  Дхолак: обычные мембранные моды (Бессель: 1, 1.59, 2.14, 2.30, 2.65, 2.92)
-    //  без сьяхи, поэтому звук менее «тональный», чем у табла.
-    // ---------------------------------------------------------------------------
-    const Mode kDholakTrebleNa[] = {
-        { 1.00f, 0.80f, 1.00f, 1.0f },
-        { 1.59f, 1.00f, 0.80f, 1.0f },
-        { 2.14f, 0.70f, 0.65f, 1.0f },
-        { 2.30f, 0.50f, 0.60f, 1.0f },
-        { 2.65f, 0.40f, 0.45f, 1.0f },
-        { 2.92f, 0.30f, 0.40f, 1.0f },
-    };
-
-    const Mode kDholakTrebleTin[] = {
-        { 1.00f, 1.00f, 1.00f, 1.0f },
-        { 1.59f, 0.35f, 0.60f, 1.0f },
-        { 2.14f, 0.20f, 0.45f, 1.0f },
-        { 2.30f, 0.15f, 0.40f, 1.0f },
-        { 2.65f, 0.10f, 0.30f, 1.0f },
-    };
-
-    const Mode kDholakTrebleTe[] = {
-        { 1.00f, 0.70f, 1.00f, 1.0f },
-        { 1.59f, 1.00f, 0.85f, 1.0f },
-        { 2.14f, 0.80f, 0.70f, 1.0f },
-        { 2.65f, 0.50f, 0.50f, 1.0f },
-    };
-
-    const Mode kDholakBassGe[] = {
-        { 1.00f, 1.00f, 1.00f, 1.0f },
-        { 1.59f, 0.55f, 0.55f, 1.0f },
-        { 2.14f, 0.40f, 0.38f, 1.0f },
-        { 2.30f, 0.25f, 0.30f, 1.0f },
-        { 2.65f, 0.20f, 0.25f, 1.0f },
-        { 2.92f, 0.12f, 0.20f, 1.0f },
-    };
-
-    const Mode kDholakBassKa[] = {
-        { 1.00f, 0.70f, 1.00f, 0.0f },
-        { 1.59f, 1.00f, 0.80f, 0.0f },
-        { 2.14f, 0.70f, 0.60f, 0.0f },
-        { 2.65f, 0.45f, 0.45f, 0.0f },
-    };
-
-
-    // ---------------------------------------------------------------------------
-    //  Определения слоёв-ударов
-    // ---------------------------------------------------------------------------
-    Layer tabla_treble_layer (Stroke s)
-    {
-        switch (s)
-        {
-            case Stroke::Tin:
-                return { kDayanTin, mode_count(kDayanTin), 0.80f,
-                    { 0.30f, 0.010f, 0.0f, 0.1f },
-                    { 5200.0f, 1.6f, 0.0035f, 0.20f }, 1.0f };
-            case Stroke::Tun:
-                return { kDayanTun, mode_count(kDayanTun), 1.10f,
-                    { 0.45f, 0.020f, 0.0f, 0.1f },
-                    { 2200.0f, 1.0f, 0.0050f, 0.10f }, 1.0f };
-            case Stroke::Te:
-                return { kDayanTe, mode_count(kDayanTe), 0.10f,
-                    { 0.20f, 0.008f, 0.0f, 0.1f },
-                    { 3200.0f, 1.3f, 0.0060f, 0.55f }, 0.85f };
-            case Stroke::Na:
-            default:
-                return { kDayanNa, mode_count(kDayanNa), 0.95f,
-                    { 0.35f, 0.012f, 0.0f, 0.1f },
-                    { 4200.0f, 1.4f, 0.0040f, 0.22f }, 1.0f };
-        }
+        const float dir = (m & 1) ? -1.0f : 1.0f;
+        const float d_hz = beat * dir * (0.35f + 0.22f * static_cast<float>(m));
+        o.detune = 1.0f + d_hz / f;
+        o.ph2 = 0.37 * static_cast<double>(m + 1);   // разные стартовые фазы второго осциллятора
+        o.ph2 -= std::floor(o.ph2);
     }
 
-    Layer tabla_bass_layer (Stroke s)
-    {
-        if (s == Stroke::Ka)
-            return { kBayanKa, mode_count(kBayanKa), 0.075f,
-                { 0.40f, 0.008f, 0.0f, 0.05f },
-                { 1300.0f, 0.8f, 0.0070f, 0.75f }, 0.85f };
+    const float attack_inv = 1.0f / 0.0004f;
+    const PitchCurve& P = L.pitch;
+    const double two_pi = 6.283185307179586;
 
-                return { kBayanGe, mode_count(kBayanGe), 0.55f,
-                    { 0.60f, 0.012f, 2.5f, 0.10f },
-                    { 700.0f, 0.7f, 0.0080f, 0.18f }, 0.95f };
-    }
-
-    Layer dholak_treble_layer (Stroke s)
+    for (int i = 0; i < n; ++i)
     {
-        switch (s)
+        const float t = static_cast<float>(i) * dt;
+
+        const float semis = P.drop * std::exp(-t / P.drop_tau)
+                          + P.rise * (1.0f - std::exp(-t / P.rise_tau));
+        const float mult = std::exp2(semis * (1.0f / 12.0f));
+
+        float sum = 0.0f;
+
+        for (int k = 0; k < count; ++k)
         {
-            case Stroke::Tin:
-            case Stroke::Tun:
-                return { kDholakTrebleTin, mode_count(kDholakTrebleTin), 0.42f,
-                    { 0.50f, 0.018f, 0.0f, 0.1f },
-                    { 2600.0f, 1.0f, 0.0050f, 0.20f }, 1.0f };
-            case Stroke::Te:
-                return { kDholakTrebleTe, mode_count(kDholakTrebleTe), 0.07f,
-                    { 0.30f, 0.010f, 0.0f, 0.1f },
-                    { 3500.0f, 1.0f, 0.0060f, 0.70f }, 0.85f };
-            case Stroke::Na:
-            default:
-                return { kDholakTrebleNa, mode_count(kDholakTrebleNa), 0.30f,
-                    { 0.60f, 0.020f, 0.0f, 0.1f },
-                    { 2800.0f, 1.2f, 0.0045f, 0.35f }, 1.0f };
-        }
-    }
+            Osc& o = osc[k];
 
-    Layer dholak_bass_layer (Stroke s)
-    {
-        if (s == Stroke::Ka)
-            return { kDholakBassKa, mode_count(kDholakBassKa), 0.09f,
-                { 0.50f, 0.010f, 0.0f, 0.05f },
-                { 950.0f, 0.7f, 0.0080f, 0.80f }, 0.85f };
+            const float g = (o.glide >= 0.999f) ? mult : (o.glide <= 0.001f ? 1.0f : std::pow(mult, o.glide));
+            const double inc = static_cast<double>(o.freq * g * dt);
 
-                return { kDholakBassGe, mode_count(kDholakBassGe), 0.60f,
-                    { 1.20f, 0.025f, 1.0f, 0.08f },
-                    { 600.0f, 0.7f, 0.0100f, 0.20f }, 1.0f };
-    }
-
-
-    struct ActiveLayer
-    {
-        Layer def;
-        float f0;
-        float t60;
-        float level;
-        uint32_t seed;
-    };
-
-
-    // ---------------------------------------------------------------------------
-    //  Один слой: банк затухающих синусоид (каждая мода = 2 слегка расстроенных
-    //  осциллятора -> живые биения) + полосовой шумовой «шлепок».
-    // ---------------------------------------------------------------------------
-    void render_layer_add (float* out, int n, int sr, const ActiveLayer& A, float beat, float snap)
-    {
-        constexpr int kMaxModes = 12;
-
-        struct Osc
-        {
-            double ph1 = 0.0, ph2 = 0.0;
-            float  freq = 0.0f;
-            float  amp = 0.0f;
-            float  env = 1.0f;
-            float  env_k = 1.0f;
-            float  detune = 1.0f;
-            float  glide = 1.0f;
-        };
-
-        const Layer& L = A.def;
-        const float dt = 1.0f / static_cast<float>(sr);
-        const float tau_scale = A.t60 / 6.908f;   // ln(1000): -60 dB
-        const float max_freq = 0.45f * static_cast<float>(sr);
-
-        Osc osc[kMaxModes];
-        int count = 0;
-
-        for (int m = 0; m < L.n_modes && count < kMaxModes; ++m)
-        {
-            const float f = A.f0 * L.modes[m].ratio;
-            if (f >= max_freq)
-                continue;
-
-            Osc& o = osc[count++];
-            o.freq  = f;
-            o.amp   = L.modes[m].amp * A.level;
-            const float tau = std::max(L.modes[m].tau * tau_scale, 0.0005f);
-            o.env_k = std::exp(-dt / tau);
-            o.glide = L.modes[m].glide;
-
-            const float dir = (m & 1) ? -1.0f : 1.0f;
-            const float d_hz = beat * dir * (0.35f + 0.22f * static_cast<float>(m));
-            o.detune = 1.0f + d_hz / f;
-            o.ph2 = 0.37 * static_cast<double>(m + 1);   // разные стартовые фазы второго осциллятора
+            o.ph1 += inc;
+            o.ph2 += inc * static_cast<double>(o.detune);
+            o.ph1 -= std::floor(o.ph1);
             o.ph2 -= std::floor(o.ph2);
+
+            const float s = 0.7f * static_cast<float>(std::sin(two_pi * o.ph1))
+                          + 0.3f * static_cast<float>(std::sin(two_pi * o.ph2));
+
+            sum += s * o.amp * o.env;
+            o.env *= o.env_k;
         }
 
-        const float attack_inv = 1.0f / 0.0004f;
-        const PitchCurve& P = L.pitch;
-        const double two_pi = 6.283185307179586;
+        const float att = std::min(1.0f, t * attack_inv);
+        out[i] += sum * att;
+    }
 
-        for (int i = 0; i < n; ++i)
+    // ударный шум (ладонь / подушечки пальцев)
+    if (L.slap.level > 0.0f && snap > 0.0f)
+    {
+        Biquad bp;
+        bp.bandpass(static_cast<float>(sr), std::clamp(L.slap.freq, 80.0f, max_freq), L.slap.q);
+
+        uint32_t ns = A.seed ^ 0x9E3779B9u;
+        if (ns == 0) ns = 1;
+
+        const float k = std::exp(-dt / L.slap.tau);
+        const int len = std::min(n, static_cast<int>(static_cast<float>(sr) * L.slap.tau * 14.0f) + 1);
+        const float noise_gain = L.slap.level * snap * A.level * 3.0f;   // компенсация узкой полосы
+        float env = 1.0f;
+
+        for (int i = 0; i < len; ++i)
         {
             const float t = static_cast<float>(i) * dt;
+            const float att = std::min(1.0f, t / 0.00015f);
 
-            const float semis = P.drop * std::exp(-t / P.drop_tau)
-            + P.rise * (1.0f - std::exp(-t / P.rise_tau));
-            const float mult = std::exp2(semis * (1.0f / 12.0f));
-
-            float sum = 0.0f;
-
-            for (int k = 0; k < count; ++k)
-            {
-                Osc& o = osc[k];
-
-                const float g = (o.glide >= 0.999f) ? mult : (o.glide <= 0.001f ? 1.0f : std::pow(mult, o.glide));
-                const double inc = static_cast<double>(o.freq * g * dt);
-
-                o.ph1 += inc;
-                o.ph2 += inc * static_cast<double>(o.detune);
-                o.ph1 -= std::floor(o.ph1);
-                o.ph2 -= std::floor(o.ph2);
-
-                const float s = 0.7f * static_cast<float>(std::sin(two_pi * o.ph1))
-                + 0.3f * static_cast<float>(std::sin(two_pi * o.ph2));
-
-                sum += s * o.amp * o.env;
-                o.env *= o.env_k;
-            }
-
-            const float att = std::min(1.0f, t * attack_inv);
-            out[i] += sum * att;
-        }
-
-        // ударный шум (ладонь / подушечки пальцев)
-        if (L.slap.level > 0.0f && snap > 0.0f)
-        {
-            Biquad bp;
-            bp.bandpass(static_cast<float>(sr), std::clamp(L.slap.freq, 80.0f, max_freq), L.slap.q);
-
-            uint32_t ns = A.seed ^ 0x9E3779B9u;
-            if (ns == 0) ns = 1;
-
-            const float k = std::exp(-dt / L.slap.tau);
-            const int len = std::min(n, static_cast<int>(static_cast<float>(sr) * L.slap.tau * 14.0f) + 1);
-            const float noise_gain = L.slap.level * snap * A.level * 3.0f;   // компенсация узкой полосы
-            float env = 1.0f;
-
-            for (int i = 0; i < len; ++i)
-            {
-                const float t = static_cast<float>(i) * dt;
-                const float att = std::min(1.0f, t / 0.00015f);
-
-                out[i] += bp.process(get_deterministic_noise(ns)) * env * att * noise_gain;
-                env *= k;
-            }
+            out[i] += bp.process(get_deterministic_noise(ns)) * env * att * noise_gain;
+            env *= k;
         }
     }
+}
 
 
-    juce::AudioBuffer<float>* mix_layers (const ActiveLayer* layers, int count, int sr,
-                                          float beat, float snap, float tone, float drive, float gain)
+juce::AudioBuffer<float>* mix_layers (const ActiveLayer* layers, int count, int sr,
+                                      float beat, float snap, float tone, float drive, float gain)
+{
+    float max_t60 = 0.05f;
+    for (int i = 0; i < count; ++i)
+        max_t60 = std::max(max_t60, layers[i].t60);
+
+    int n = static_cast<int>(static_cast<float>(sr) * max_t60 * 1.05f);
+    if (n < 128)
+        n = 128;
+
+    auto* buffer = new juce::AudioBuffer<float>(1, n);
+    float* data = buffer->getWritePointer(0);
+
+    for (int i = 0; i < n; ++i)
+        data[i] = 0.0f;
+
+    for (int i = 0; i < count; ++i)
+        render_layer_add(data, n, sr, layers[i], beat, snap);
+
+    // ФНЧ
+    tone = std::clamp(tone, 500.0f, 0.45f * static_cast<float>(sr));
+    const float dt = 1.0f / static_cast<float>(sr);
+    const float rc = 1.0f / (kTwoPi * tone);
+    const float alpha = dt / (rc + dt);
+    float lp = 0.0f;
+
+    float peak = 0.0f;
+    for (int i = 0; i < n; ++i)
     {
-        float max_t60 = 0.05f;
-        for (int i = 0; i < count; ++i)
-            max_t60 = std::max(max_t60, layers[i].t60);
-
-        int n = static_cast<int>(static_cast<float>(sr) * max_t60 * 1.05f);
-        if (n < 128)
-            n = 128;
-
-        auto* buffer = new juce::AudioBuffer<float>(1, n);
-        float* data = buffer->getWritePointer(0);
-
-        for (int i = 0; i < n; ++i)
-            data[i] = 0.0f;
-
-        for (int i = 0; i < count; ++i)
-            render_layer_add(data, n, sr, layers[i], beat, snap);
-
-        // ФНЧ
-        tone = std::clamp(tone, 500.0f, 0.45f * static_cast<float>(sr));
-        const float dt = 1.0f / static_cast<float>(sr);
-        const float rc = 1.0f / (kTwoPi * tone);
-        const float alpha = dt / (rc + dt);
-        float lp = 0.0f;
-
-        float peak = 0.0f;
-        for (int i = 0; i < n; ++i)
-        {
-            lp += alpha * (data[i] - lp);
-            data[i] = lp;
-            peak = std::max(peak, std::fabs(lp));
-        }
-
-        // нормализация, чтобы все удары имели сопоставимую громкость
-        const float norm = (peak > 1.0e-6f) ? (1.0f / peak) : 1.0f;
-        const float drv = std::max(drive, 0.05f);
-        const float drv_norm = 1.0f / std::tanh(drv);
-
-        for (int i = 0; i < n; ++i)
-        {
-            float s = std::tanh(data[i] * norm * drv) * drv_norm * gain;
-            if (!std::isfinite(s))
-                s = 0.0f;
-            data[i] = s;
-        }
-
-        apply_buffer_fadeout(buffer, sr, 0.006f);
-        return buffer;
+        lp += alpha * (data[i] - lp);
+        data[i] = lp;
+        peak = std::max(peak, std::fabs(lp));
     }
 
+    // нормализация, чтобы все удары имели сопоставимую громкость
+    const float norm = (peak > 1.0e-6f) ? (1.0f / peak) : 1.0f;
+    const float drv = std::max(drive, 0.05f);
+    const float drv_norm = 1.0f / std::tanh(drv);
 
-    std::string formula_name (const std::string& s)
+    for (int i = 0; i < n; ++i)
     {
-        const size_t p = s.find('(');
-        std::string n = trim(p == std::string::npos ? s : s.substr(0, p));
-
-        std::transform(n.begin(), n.end(), n.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return n;
+        float s = std::tanh(data[i] * norm * drv) * drv_norm * gain;
+        if (!std::isfinite(s))
+            s = 0.0f;
+        data[i] = s;
     }
 
-    Stroke stroke_from_name (const std::string& name, size_t prefix_len)
-    {
-        std::string suffix = (name.size() > prefix_len) ? name.substr(prefix_len) : std::string();
-        if (!suffix.empty() && suffix[0] == '_')
-            suffix.erase(0, 1);
-
-        if (suffix == "na")                          return Stroke::Na;
-        if (suffix == "tin")                         return Stroke::Tin;
-        if (suffix == "tun")                         return Stroke::Tun;
-        if (suffix == "te" || suffix == "tit" || suffix == "ti")
-            return Stroke::Te;
-        if (suffix == "ge" || suffix == "ghe")       return Stroke::Ge;
-        if (suffix == "ka" || suffix == "kat")       return Stroke::Ka;
-        if (suffix == "dhin")                        return Stroke::Dhin;
-
-        return Stroke::Dha;
-    }
+    apply_buffer_fadeout(buffer, sr, 0.006f);
+    return buffer;
+}
 
 
-    struct CommonParams
-    {
-        float freq, bfreq, decay, bdecay, bend, bend_time, snap, beat, bal, tone, drive, gain;
-        bool has_decay = false, has_bdecay = false, has_bend = false, has_bend_time = false;
-    };
+std::string formula_name (const std::string& s)
+{
+    const size_t p = s.find('(');
+    std::string n = trim(p == std::string::npos ? s : s.substr(0, p));
 
-    CommonParams read_common (const std::string& formula_str, float def_freq, float def_bfreq)
-    {
-        CommonParams c {};
-        c.freq = def_freq;
-        c.bfreq = def_bfreq;
-        c.decay = 0.0f;
-        c.bdecay = 0.0f;
-        c.bend = 0.0f;
-        c.bend_time = 0.0f;
-        c.snap = 1.0f;
-        c.beat = 1.0f;
-        c.bal = 1.0f;
-        c.tone = 9000.0f;
-        c.drive = 1.15f;
-        c.gain = 0.9f;
+    std::transform(n.begin(), n.end(), n.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return n;
+}
 
-        std::map<std::string, float> p = parse_synth_params(formula_str);
+// "tabla_na" -> Na; без суффикса -> def
+Stroke stroke_from_name (const std::string& name, Stroke def)
+{
+    const size_t us = name.find('_');
+    if (us == std::string::npos)
+        return def;
 
-        if (p.count("freq"))      c.freq = p["freq"];
-        if (p.count("bfreq"))     c.bfreq = p["bfreq"];
-        if (p.count("decay"))     { c.decay = p["decay"];         c.has_decay = true; }
-        if (p.count("bdecay"))    { c.bdecay = p["bdecay"];       c.has_bdecay = true; }
-        if (p.count("bend"))      { c.bend = p["bend"];           c.has_bend = true; }
-        if (p.count("bend_time")) { c.bend_time = p["bend_time"]; c.has_bend_time = true; }
-        if (p.count("snap"))      c.snap = p["snap"];
-        if (p.count("beat"))      c.beat = p["beat"];
-        if (p.count("bal"))       c.bal = p["bal"];
-        if (p.count("tone"))      c.tone = p["tone"];
-        if (p.count("drive"))     c.drive = p["drive"];
-        if (p.count("gain"))      c.gain = p["gain"];
+    const std::string suffix = name.substr(us + 1);
 
-        c.freq   = std::clamp(c.freq, 40.0f, 2500.0f);
-        c.bfreq  = std::clamp(c.bfreq, 30.0f, 500.0f);
-        c.decay  = std::clamp(c.decay, 0.0f, 4.0f);
-        c.bdecay = std::clamp(c.bdecay, 0.0f, 4.0f);
-        c.snap   = std::clamp(c.snap, 0.0f, 2.0f);
-        c.beat   = std::clamp(c.beat, 0.0f, 3.0f);
-        c.bal    = std::clamp(c.bal, 0.0f, 3.0f);
-        c.drive  = std::clamp(c.drive, 0.1f, 8.0f);
-        c.gain   = std::clamp(c.gain, 0.0f, 2.0f);
+    if (suffix == "na")                          return Stroke::Na;
+    if (suffix == "tin")                         return Stroke::Tin;
+    if (suffix == "tun")                         return Stroke::Tun;
+    if (suffix == "te" || suffix == "tit")       return Stroke::Te;
+    if (suffix == "ti" || suffix == "ra" || suffix == "re")
+                                                 return Stroke::Ti;
+    if (suffix == "ge" || suffix == "ghe")       return Stroke::Ge;
+    if (suffix == "ka" || suffix == "kat")       return Stroke::Ka;
+    if (suffix == "dhin")                        return Stroke::Dhin;
+    if (suffix == "dha")                         return Stroke::Dha;
 
-        return c;
-    }
+    return def;
+}
 
-    void add_treble (std::vector<ActiveLayer>& v, Layer def, const CommonParams& c, uint32_t seed)
-    {
-        ActiveLayer a { def, c.freq, def.t60, def.level, seed };
-        if (c.has_decay && c.decay >= 0.02f)
-            a.t60 = c.decay;
-        v.push_back(a);
-    }
+// формула начинается с имени name, за которым идёт '(' или '_'
+bool has_name (const std::string& s, const char* name)
+{
+    const size_t n = std::char_traits<char>::length(name);
+    return s.size() > n && s.compare(0, n, name) == 0 && (s[n] == '(' || s[n] == '_');
+}
 
-    void add_bass (std::vector<ActiveLayer>& v, Layer def, const CommonParams& c, float bal, uint32_t seed)
-    {
-        if (c.has_bend && def.pitch.rise != 0.0f)
-            def.pitch.rise = c.bend;
-        if (c.has_bend_time && c.bend_time >= 0.005f)
-            def.pitch.rise_tau = c.bend_time;
+bool is_tabla_family (const std::string& s)
+{
+    return has_name(s, "tabla") || has_name(s, "dayan") || has_name(s, "bayan")
+        || has_name(s, "baya")  || has_name(s, "dagga");
+}
 
-        ActiveLayer a { def, c.bfreq, def.t60, def.level * bal, seed };
-        if (c.has_bdecay && c.bdecay >= 0.02f)
-            a.t60 = c.bdecay;
-        v.push_back(a);
-    }
+
+struct CommonParams
+{
+    float freq, bfreq, decay, bdecay, bend, bend_time, snap, beat, bal, dlevel;
+    float boom, sympathy, tone, drive, gain;
+    bool has_decay = false, has_bdecay = false, has_bend = false, has_bend_time = false;
+};
+
+CommonParams read_common (const std::string& formula_str, float def_freq, float def_bratio,
+                          float def_sympathy)
+{
+    CommonParams c {};
+    c.freq = def_freq;
+    c.bfreq = 0.0f;
+    c.decay = 0.0f;
+    c.bdecay = 0.0f;
+    c.bend = 0.0f;
+    c.bend_time = 0.0f;
+    c.snap = 1.0f;
+    c.beat = 1.0f;
+    c.bal = 1.0f;
+    c.dlevel = 1.0f;
+    c.boom = 1.0f;
+    c.sympathy = def_sympathy;
+    c.tone = 9000.0f;
+    c.drive = 1.15f;
+    c.gain = 0.9f;
+
+    float bratio = def_bratio;
+    float tune = 0.0f;
+    bool has_bfreq = false;
+
+    std::map<std::string, float> p = parse_synth_params(formula_str);
+
+    if (p.count("freq"))      c.freq = p["freq"];
+    if (p.count("sa"))        c.freq = p["sa"];
+    if (p.count("bratio"))    bratio = p["bratio"];
+    if (p.count("bfreq"))     { c.bfreq = p["bfreq"]; has_bfreq = true; }
+    if (p.count("tune"))      tune = p["tune"];
+    if (p.count("decay"))     { c.decay = p["decay"];         c.has_decay = true; }
+    if (p.count("bdecay"))    { c.bdecay = p["bdecay"];       c.has_bdecay = true; }
+    if (p.count("bend"))      { c.bend = p["bend"];           c.has_bend = true; }
+    if (p.count("bend_time")) { c.bend_time = p["bend_time"]; c.has_bend_time = true; }
+    if (p.count("snap"))      c.snap = p["snap"];
+    if (p.count("beat"))      c.beat = p["beat"];
+    if (p.count("bal"))       c.bal = p["bal"];
+    if (p.count("dlevel"))    c.dlevel = p["dlevel"];
+    if (p.count("boom"))      c.boom = p["boom"];
+    if (p.count("sympathy"))  c.sympathy = p["sympathy"];
+    if (p.count("tone"))      c.tone = p["tone"];
+    if (p.count("drive"))     c.drive = p["drive"];
+    if (p.count("gain"))      c.gain = p["gain"];
+
+    c.freq = std::clamp(c.freq, 40.0f, 2500.0f);
+    bratio = std::clamp(bratio, 0.1f, 1.0f);
+    if (!has_bfreq)
+        c.bfreq = c.freq * bratio;
+
+    // транспонирование пары целиком
+    const float tune_mult = std::exp2(std::clamp(tune, -24.0f, 24.0f) / 12.0f);
+    c.freq  *= tune_mult;
+    c.bfreq *= tune_mult;
+
+    c.freq     = std::clamp(c.freq, 40.0f, 2500.0f);
+    c.bfreq    = std::clamp(c.bfreq, 30.0f, 500.0f);
+    c.decay    = std::clamp(c.decay, 0.0f, 4.0f);
+    c.bdecay   = std::clamp(c.bdecay, 0.0f, 4.0f);
+    c.snap     = std::clamp(c.snap, 0.0f, 2.0f);
+    c.beat     = std::clamp(c.beat, 0.0f, 3.0f);
+    c.bal      = std::clamp(c.bal, 0.0f, 3.0f);
+    c.dlevel   = std::clamp(c.dlevel, 0.0f, 3.0f);
+    c.boom     = std::clamp(c.boom, 0.0f, 2.0f);
+    c.sympathy = std::clamp(c.sympathy, 0.0f, 0.5f);
+    c.drive    = std::clamp(c.drive, 0.1f, 8.0f);
+    c.gain     = std::clamp(c.gain, 0.0f, 2.0f);
+
+    return c;
+}
+
+void add_treble (std::vector<ActiveLayer>& v, Layer def, const CommonParams& c, uint32_t seed)
+{
+    ActiveLayer a { def, c.freq, def.t60, def.level * c.dlevel, seed };
+    if (c.has_decay && c.decay >= 0.02f)
+        a.t60 = c.decay;
+    v.push_back(a);
+}
+
+void add_bass (std::vector<ActiveLayer>& v, Layer def, const CommonParams& c, float bal, uint32_t seed)
+{
+//    if (c.has_bend && def.pitch.rise != 0.0f)
+    if (c.has_bend)
+        def.pitch.rise = c.bend;
+    if (c.has_bend_time && c.bend_time >= 0.005f)
+        def.pitch.rise_tau = c.bend_time;
+
+    ActiveLayer a { def, c.bfreq, def.t60, def.level * bal, seed };
+    if (c.has_bdecay && c.bdecay >= 0.02f)
+        a.t60 = c.bdecay;
+    v.push_back(a);
+}
+
+// корпус баяна: добавляется к открытым ударам (ge / dha / dhin)
+void add_bayan_shell (std::vector<ActiveLayer>& v, const CommonParams& c, float bal, uint32_t seed)
+{
+    if (c.boom <= 0.0f)
+        return;
+
+    const float t60 = (c.has_bdecay && c.bdecay >= 0.02f ? c.bdecay : 0.65f) * 1.25f;
+    v.push_back({ bayan_shell_layer(t60, 1.0f), c.bfreq, t60, 0.30f * c.boom * bal, seed });
+}
+
+// сочувственный резонанс «молчащего» барабана; вызывается сразу после add_treble / add_bass.
+// Длина и громкость привязаны к ударному слою: глухие удары (te, ti, ka) остаются короткими.
+void add_sympathy (std::vector<ActiveLayer>& v, const CommonParams& c, bool sound_dayan, uint32_t seed)
+{
+    if (c.sympathy <= 0.0f || v.empty())
+        return;
+
+    const float struck_t60 = v.back().t60;
+    const float t60 = std::clamp(struck_t60 * 0.8f, 0.12f, 0.60f);
+    const float level = c.sympathy * (struck_t60 < 0.30f ? 0.5f : 1.0f);
+    const float f0 = sound_dayan ? c.freq : c.bfreq;
+
+    v.push_back({ sympathy_layer(sound_dayan, 1.0f), f0, t60, level, seed });
+}
 
 } // namespace indian_drums
 
@@ -3243,28 +3369,53 @@ juce::AudioBuffer<float>* render_tabla (const std::string& formula_str, int samp
         samplerate = 48000;
 
     const std::string name = formula_name(formula_str);
-    const Stroke stroke = stroke_from_name(name, 5);   // "tabla"
 
-    const CommonParams c = read_common(formula_str, 165.0f, 100.0f);
+    // "dayan" -> только малый барабан, "bayan/baya/dagga" -> только большой, "tabla" -> пара
+    Stroke def_stroke = Stroke::Dha;
+    if (name.rfind("dayan", 0) == 0)
+        def_stroke = Stroke::Na;
+    else if (name.rfind("baya", 0) == 0 || name.rfind("dagga", 0) == 0)
+        def_stroke = Stroke::Ge;
+
+    const Stroke stroke = stroke_from_name(name, def_stroke);
+
+    const CommonParams c = read_common(formula_str, 165.0f, 0.5f, 0.08f);
 
     std::vector<ActiveLayer> layers;
 
     switch (stroke)
     {
-        case Stroke::Na:   add_treble(layers, tabla_treble_layer(Stroke::Na),  c, 0x1111u); break;
-        case Stroke::Tin:  add_treble(layers, tabla_treble_layer(Stroke::Tin), c, 0x2222u); break;
-        case Stroke::Tun:  add_treble(layers, tabla_treble_layer(Stroke::Tun), c, 0x3333u); break;
-        case Stroke::Te:   add_treble(layers, tabla_treble_layer(Stroke::Te),  c, 0x4444u); break;
-        case Stroke::Ge:   add_bass  (layers, tabla_bass_layer(Stroke::Ge),    c, 1.0f, 0x5555u); break;
-        case Stroke::Ka:   add_bass  (layers, tabla_bass_layer(Stroke::Ka),    c, 1.0f, 0x6666u); break;
+        case Stroke::Na:
+        case Stroke::Tin:
+        case Stroke::Tun:
+        case Stroke::Te:
+        case Stroke::Ti:
+            add_treble(layers, tabla_treble_layer(stroke), c, 0x1111u);
+            add_sympathy(layers, c, false, 0x1F1Fu);
+            break;
+
+        case Stroke::Ge:
+            add_bass(layers, tabla_bass_layer(Stroke::Ge), c, c.bal, 0x5555u);
+            add_bayan_shell(layers, c, c.bal, 0x5A5Au);
+            add_sympathy(layers, c, true, 0x5F5Fu);
+            break;
+
+        case Stroke::Ka:
+            add_bass(layers, tabla_bass_layer(Stroke::Ka), c, c.bal, 0x6666u);
+            add_sympathy(layers, c, true, 0x6F6Fu);
+            break;
+
         case Stroke::Dhin:
             add_treble(layers, tabla_treble_layer(Stroke::Tin), c, 0x7777u);
-            add_bass  (layers, tabla_bass_layer(Stroke::Ge),    c, c.bal * 1.1f, 0x8888u);
+            add_bass(layers, tabla_bass_layer(Stroke::Ge), c, c.bal * 1.1f, 0x8888u);
+            add_bayan_shell(layers, c, c.bal * 1.1f, 0x8A8Au);
             break;
+
         case Stroke::Dha:
         default:
-            add_treble(layers, tabla_treble_layer(Stroke::Na),  c, 0x9999u);
-            add_bass  (layers, tabla_bass_layer(Stroke::Ge),    c, c.bal * 1.1f, 0xAAAAu);
+            add_treble(layers, tabla_treble_layer(Stroke::Na), c, 0x9999u);
+            add_bass(layers, tabla_bass_layer(Stroke::Ge), c, c.bal * 1.1f, 0xAAAAu);
+            add_bayan_shell(layers, c, c.bal * 1.1f, 0xAAAAu ^ 0x5A5Au);
             break;
     }
 
@@ -3281,9 +3432,9 @@ juce::AudioBuffer<float>* render_dholak (const std::string& formula_str, int sam
         samplerate = 48000;
 
     const std::string name = formula_name(formula_str);
-    const Stroke stroke = stroke_from_name(name, 6);   // "dholak"
+    const Stroke stroke = stroke_from_name(name, Stroke::Dha);
 
-    const CommonParams c = read_common(formula_str, 310.0f, 82.0f);
+    const CommonParams c = read_common(formula_str, 310.0f, 82.0f / 310.0f, 0.0f);
 
     std::vector<ActiveLayer> layers;
 
@@ -3292,7 +3443,8 @@ juce::AudioBuffer<float>* render_dholak (const std::string& formula_str, int sam
         case Stroke::Na:   add_treble(layers, dholak_treble_layer(Stroke::Na),  c, 0x1212u); break;
         case Stroke::Tin:
         case Stroke::Tun:  add_treble(layers, dholak_treble_layer(Stroke::Tin), c, 0x2323u); break;
-        case Stroke::Te:   add_treble(layers, dholak_treble_layer(Stroke::Te),  c, 0x3434u); break;
+        case Stroke::Te:
+        case Stroke::Ti:   add_treble(layers, dholak_treble_layer(Stroke::Te),  c, 0x3434u); break;
         case Stroke::Ge:   add_bass  (layers, dholak_bass_layer(Stroke::Ge),    c, 1.0f, 0x4545u); break;
         case Stroke::Ka:   add_bass  (layers, dholak_bass_layer(Stroke::Ka),    c, 1.0f, 0x5656u); break;
         case Stroke::Dhin:
@@ -3395,7 +3547,7 @@ juce::AudioBuffer<float>* render_synth_sample(const std::string& filename, int s
     if (formula_str.rfind("indian_fm(", 0) == 0)
         return render_indian_fm(formula_str, session_samplerate);
 
-    if (formula_str.rfind("tabla(", 0) == 0 || formula_str.rfind("tabla_", 0) == 0)
+    if (indian_drums::is_tabla_family(formula_str))   // tabla / dayan / bayan / baya / dagga
         return render_tabla(formula_str, session_samplerate);
 
     if (formula_str.rfind("dholak(", 0) == 0 || formula_str.rfind("dholak_", 0) == 0)
