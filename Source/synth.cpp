@@ -2780,7 +2780,8 @@ struct Layer
     float level;         // относительная громкость слоя
 };
 
-enum class Stroke { Na, Tin, Tun, Te, Ti, Ge, Ka, Dha, Dhin };
+//enum class Stroke { Na, Tin, Tun, Te, Ti, Ge, Ka, Dha, Dhin };
+enum class Stroke { Na, Tin, Tun, Te, Ti, Palm, Ge, Ka, Dha, Dhin };
 
 template <size_t N>
 constexpr int mode_count (const Mode (&)[N]) { return static_cast<int>(N); }
@@ -2791,6 +2792,17 @@ constexpr int mode_count (const Mode (&)[N]) { return static_cast<int>(N); }
 //  Сьяхи (чёрный круг) делает спектр почти гармоническим: 1 : 2 : 3 : 4 ...
 //  Na/Tin -- «недостающая» основа: слышимая высота держится на 2-3 гармониках.
 // ---------------------------------------------------------------------------
+
+// удар ладонью: прижатая мембрана, плоский и короткий отклик без звона сьяхи
+const Mode kDayanPalm[] = {
+    { 1.00f, 1.00f, 1.00f, 1.0f },
+    { 1.56f, 0.28f, 0.35f, 0.8f },
+    { 2.12f, 0.12f, 0.20f, 0.6f },
+    { 2.85f, 0.05f, 0.12f, 0.4f },
+};
+
+
+
 const Mode kDayanNa[] = {
     { 1.00f, 0.30f, 1.00f, 1.0f },
     { 2.00f, 1.00f, 0.90f, 1.0f },
@@ -2941,6 +2953,12 @@ Layer tabla_treble_layer (Stroke s)
             return { kDayanTe, mode_count(kDayanTe), 0.10f,
                      { 0.20f, 0.008f, 0.0f, 0.1f },
                      { 3200.0f, 1.3f, 0.0060f, 0.55f }, 0.85f };
+
+        case Stroke::Palm:
+            return { kDayanPalm, mode_count(kDayanPalm), 0.14f,
+                { 0.70f, 0.014f, 0.0f, 0.15f },
+                { 1450.0f, 0.85f, 0.0090f, 0.65f }, 0.90f };
+
         case Stroke::Na:
         default:
             return { kDayanNa, mode_count(kDayanNa), 0.95f,
@@ -3392,6 +3410,10 @@ juce::AudioBuffer<float>* render_tabla (const std::string& formula_str, int samp
         case Stroke::Ti:
             add_treble(layers, tabla_treble_layer(stroke), c, 0x1111u);
             add_sympathy(layers, c, false, 0x1F1Fu);
+            break;
+
+        case Stroke::Palm:
+            add_treble(layers, tabla_treble_layer(Stroke::Palm), c, 0x2F2Fu);
             break;
 
         case Stroke::Ge:
