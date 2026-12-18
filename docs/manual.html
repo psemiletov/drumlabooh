@@ -242,10 +242,8 @@ If your sample still sounds weak or thin, try the <b>Analog</b> slider to add so
 
     <p>For more complex MIDI mapping, use the power of your DAW, e-drum/pad options, or plugins such as, in Reaper, "JS MIDI map to key v2" - just place it before Drumlabooh and create or select a mapping file, for example:</p>
 
-    <pre>A3 -> E5
+<pre>A3 -> E5
 C4 -> C5</pre>
-
-<p><b>Fixed MIDI velocity</b> - turn on to play samples at maximum velocity; useful for electronic music.</p>
 
 <p><b>Rnd seed tweak</b> - "seed" for the pseudorandom number generator, ranging from 1 to 16777216. Drumlabooh uses a deterministic pseudorandom number generator, ensuring that with the same Rnd seed tweak value and the current playback position, the sequence of numbers will always be identical each time.</p>
 
@@ -259,6 +257,9 @@ By the way, pan mode is a significant factor in how a DAW "sounds." The pan mode
 <p>It may be better to set the pan mode in Drumlabooh to match your DAW's pan mode, so that all drum samples are panned consistently. Experiment to find what sounds best in your mix.</p>
 
 <p><b>Analog</b> - the global saturation on/off and its level. Useful for quiet drum kits.</p>
+
+<p><b>Vel Sens</b> - controls how strongly MIDI velocity affects the sample volume. At 1.0, samples respond with full dynamic range; at 0.0, all hits play at maximum level regardless of velocity. Note that this parameter only scales volume - velocity-based layer selection remains unaffected. The closer it is to zero, the less the volume drops on softer notes.</p>
+
 
 </section>
 

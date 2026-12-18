@@ -1540,8 +1540,8 @@ valueTreeState (vts)
   addAndMakeVisible (l_velocity_sensitivity);
   l_velocity_sensitivity.setText (vel_text, juce::dontSendNotification);
   l_velocity_sensitivity.setSize (vel_text_w, 32);
-  l_velocity_sensitivity.setTopLeftPosition (l_base_note.getX(), sl_base_note.getBottom() + YFILLER);
-  l_velocity_sensitivity.setTooltip ("MIDI velocity sensitivity\n(0 = fixed full level, 1 = full dynamics)");
+  l_velocity_sensitivity.setTopLeftPostion (l_base_note.getX(), sl_base_note.getBottom() + YFILLER);
+  l_velocity_sensitivity.setTooltip ("Controls how much MIDI velocity affects volume\n0 = full volume regardless of velocity, 1 = full dynamics\nCloser to zero means less volume drop on soft notes");
 
   addAndMakeVisible (sl_velocity_sensitivity);
   sl_velocity_sensitivity.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -1549,7 +1549,7 @@ valueTreeState (vts)
   sl_velocity_sensitivity.setTopLeftPosition (l_velocity_sensitivity.getRight() + 4, l_velocity_sensitivity.getY());
   sl_velocity_sensitivity.setSize (142, 32);
   sl_velocity_sensitivity.setRange (0.0f, 1.0f, 0.01f);
-  sl_velocity_sensitivity.setTooltip ("MIDI velocity sensitivity");
+  sl_velocity_sensitivity.setTooltip ("Controls how much MIDI velocity affects volume\n0 = full volume regardless of velocity, 1 = full dynamics\nCloser to zero means less volume drop on soft notes");
 
   att_velocity_sensitivity.reset (new juce::AudioProcessorValueTreeState::SliderAttachment (valueTreeState, "velocity_sensitivity", sl_velocity_sensitivity));
 
