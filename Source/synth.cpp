@@ -2803,10 +2803,11 @@ constexpr int mode_count (const Mode (&)[N]) { return static_cast<int>(N); }
     { 3.30f, 0.06f, 0.14f, 0.4f },
 };*/
 
+
 const Mode kDayanPalm[] = {
-    { 0.90f, 1.00f, 1.00f, 0.6f },
-    { 1.48f, 0.25f, 0.30f, 0.4f },
-    { 2.15f, 0.06f, 0.14f, 0.2f },
+    { 0.92f, 1.00f, 1.00f, 1.0f },
+    { 1.38f, 0.35f, 0.45f, 0.8f },
+    { 1.92f, 0.14f, 0.25f, 0.5f },
 };
 
 const Mode kDayanNa[] = {
@@ -2961,9 +2962,9 @@ Layer tabla_treble_layer (Stroke s)
                      { 3200.0f, 1.3f, 0.0060f, 0.55f }, 0.85f };
 
         case Stroke::Palm:
-            return { kDayanPalm, mode_count(kDayanPalm), 0.11f,
-                { 0.80f, 0.018f, 0.0f, 0.10f },
-                { 420.0f, 0.55f, 0.012f, 0.45f }, 0.85f };
+            return { kDayanPalm, mode_count(kDayanPalm), 0.22f,
+                { 1.20f, 0.020f, 0.0f, 0.10f },
+                { 520.0f, 1.10f, 0.0030f, 0.25f }, 0.95f };
 
         case Stroke::Na:
         default:
@@ -3051,7 +3052,8 @@ struct ActiveLayer
 //  Один слой: банк затухающих синусоид (каждая мода = 2 слегка расстроенных
 //  осциллятора -> живые биения) + полосовой шумовой «шлепок».
 // ---------------------------------------------------------------------------
-void render_layer_add (float* out, int n, int sr, const ActiveLayer& A, float beat, float snap)
+void render_layer_add (float* out, int n, int sr, const ActiveLayer& A,
+                       float beat, float snap, bool is_palm = false)
 {
     constexpr int kMaxModes = 12;
 
@@ -3103,7 +3105,7 @@ void render_layer_add (float* out, int n, int sr, const ActiveLayer& A, float be
         const float t = static_cast<float>(i) * dt;
 
         const float semis = P.drop * std::exp(-t / P.drop_tau)
-                          + P.rise * (1.0f - std::exp(-t / P.rise_tau));
+        + P.rise * (1.0f - std::exp(-t / P.rise_tau));
         const float mult = std::exp2(semis * (1.0f / 12.0f));
 
         float sum = 0.0f;
@@ -3121,7 +3123,7 @@ void render_layer_add (float* out, int n, int sr, const ActiveLayer& A, float be
             o.ph2 -= std::floor(o.ph2);
 
             const float s = 0.7f * static_cast<float>(std::sin(two_pi * o.ph1))
-                          + 0.3f * static_cast<float>(std::sin(two_pi * o.ph2));
+            + 0.3f * static_cast<float>(std::sin(two_pi * o.ph2));
 
             sum += s * o.amp * o.env;
             o.env *= o.env_k;
@@ -3131,24 +3133,46 @@ void render_layer_add (float* out, int n, int sr, const ActiveLayer& A, float be
         out[i] += sum * att;
     }
 
-    // ударный шум (ладонь / подушечки пальцев)
+    // Контактный импульс ладони (мягкий «тук» без снэрового хвоста)
+    if (is_palm && snap > 0.0f)
+    {
+        Biquad thump_bp;
+        const float thump_f = std::clamp(A.f0 * 1.8f, 180.0f, 700.0f);
+        thump_bp.bandpass(static_cast<float>(sr), thump_f, 0.95f);
+
+        const int thump_len = std::min(n, std::max(1, static_cast<int>(static_cast<float>(sr) * 0.0065f)));
+        const float thump_gain = snap * A.level * 2.0f;
+
+        for (int i = 0; i < thump_len; ++i)
+        {
+            const float phase = static_cast<float>(i) / static_cast<float>(thump_len);
+            const float pulse = std::sin(phase * kPi);
+            out[i] += thump_bp.process(pulse) * thump_gain;
+        }
+    }
+
+    // Ударный шум (ладонь / подушечки пальцев)
     if (L.slap.level > 0.0f && snap > 0.0f)
     {
         Biquad bp;
-        bp.bandpass(static_cast<float>(sr), std::clamp(L.slap.freq, 80.0f, max_freq), L.slap.q);
+        const float slap_q = is_palm ? std::max(L.slap.q, 1.2f) : L.slap.q;
+        bp.bandpass(static_cast<float>(sr), std::clamp(L.slap.freq, 80.0f, max_freq), slap_q);
 
         uint32_t ns = A.seed ^ 0x9E3779B9u;
         if (ns == 0) ns = 1;
 
-        const float k = std::exp(-dt / L.slap.tau);
-        const int len = std::min(n, static_cast<int>(static_cast<float>(sr) * L.slap.tau * 14.0f) + 1);
-        const float noise_gain = L.slap.level * snap * A.level * 3.0f;   // компенсация узкой полосы
+        const float eff_tau = is_palm ? std::min(L.slap.tau, 0.0025f) : L.slap.tau;
+        const float tail_mult = is_palm ? 5.0f : 14.0f;
+        const float k = std::exp(-dt / eff_tau);
+        const int len = std::min(n, static_cast<int>(static_cast<float>(sr) * eff_tau * tail_mult) + 1);
+        const float slap_scale = is_palm ? 0.65f : 3.0f;
+        const float noise_gain = L.slap.level * snap * A.level * slap_scale;
         float env = 1.0f;
 
         for (int i = 0; i < len; ++i)
         {
             const float t = static_cast<float>(i) * dt;
-            const float att = std::min(1.0f, t / 0.00015f);
+            const float att = std::min(1.0f, t / 0.00025f);
 
             out[i] += bp.process(get_deterministic_noise(ns)) * env * att * noise_gain;
             env *= k;
@@ -3158,7 +3182,8 @@ void render_layer_add (float* out, int n, int sr, const ActiveLayer& A, float be
 
 
 juce::AudioBuffer<float>* mix_layers (const ActiveLayer* layers, int count, int sr,
-                                      float beat, float snap, float tone, float drive, float gain)
+                                      float beat, float snap, float tone, float drive, float gain,
+                                      bool is_palm = false)
 {
     float max_t60 = 0.05f;
     for (int i = 0; i < count; ++i)
@@ -3175,7 +3200,7 @@ juce::AudioBuffer<float>* mix_layers (const ActiveLayer* layers, int count, int 
         data[i] = 0.0f;
 
     for (int i = 0; i < count; ++i)
-        render_layer_add(data, n, sr, layers[i], beat, snap);
+        render_layer_add(data, n, sr, layers[i], beat, snap, is_palm);
 
     // ФНЧ
     tone = std::clamp(tone, 500.0f, 0.45f * static_cast<float>(sr));
@@ -3208,6 +3233,7 @@ juce::AudioBuffer<float>* mix_layers (const ActiveLayer* layers, int count, int 
     apply_buffer_fadeout(buffer, sr, 0.006f);
     return buffer;
 }
+//
 
 
 std::string formula_name (const std::string& s)
@@ -3423,7 +3449,7 @@ juce::AudioBuffer<float>* render_tabla (const std::string& formula_str, int samp
         case Stroke::Palm:
             add_treble(layers, tabla_treble_layer(Stroke::Palm), c, 0x2F2Fu);
             if (parse_synth_params(formula_str).count("tone") == 0)
-                tone_override = 1500.0f;
+                tone_override = 1300.0f;
         break;
 
         case Stroke::Ge:
@@ -3451,8 +3477,12 @@ juce::AudioBuffer<float>* render_tabla (const std::string& formula_str, int samp
             break;
     }
 
+    const bool is_palm = (stroke == Stroke::Palm);
+    const float beat_eff = is_palm ? (c.beat * 0.10f) : c.beat;
+    const float tone_eff = (tone_override > 0.0f) ? tone_override : c.tone;
+
     return mix_layers(layers.data(), static_cast<int>(layers.size()), samplerate,
-                      c.beat, c.snap, (tone_override > 0.0f ? tone_override : c.tone), c.drive, c.gain);
+                      beat_eff, c.snap, tone_eff, c.drive, c.gain, is_palm);
 }
 
 
@@ -3468,9 +3498,6 @@ juce::AudioBuffer<float>* render_dholak (const std::string& formula_str, int sam
 
     const CommonParams c = read_common(formula_str, 310.0f, 82.0f / 310.0f, 0.0f);
 
-
-
-    float tone_override = 0.0f;
     std::vector<ActiveLayer> layers;
 
     switch (stroke)
@@ -3493,14 +3520,9 @@ juce::AudioBuffer<float>* render_dholak (const std::string& formula_str, int sam
             break;
     }
 
-    const float beat_eff = (stroke == Stroke::Palm) ? (c.beat * 0.15f) : c.beat;
     return mix_layers(layers.data(), static_cast<int>(layers.size()), samplerate,
-                      beat_eff, c.snap, (tone_override > 0.0f ? tone_override : c.tone), c.drive, c.gain);
-
-   // return mix_layers(layers.data(), static_cast<int>(layers.size()), samplerate,
-     //                 c.beat, c.snap, c.tone, c.drive, c.gain);
+                      c.beat, c.snap, c.tone, c.drive, c.gain);
 }
-
 
 juce::AudioBuffer<float>* render_synth_sample(const std::string& filename, int session_samplerate, bool is_filename)
 {
