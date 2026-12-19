@@ -2793,15 +2793,21 @@ constexpr int mode_count (const Mode (&)[N]) { return static_cast<int>(N); }
 //  Na/Tin -- «недостающая» основа: слышимая высота держится на 2-3 гармониках.
 // ---------------------------------------------------------------------------
 
-// удар ладонью: прижатая мембрана, плоский и короткий отклик без звона сьяхи
+// удар ладонью: ладонь нагружает мембрану -> основной тон ниже, моды негармоничные
+// и быстро гаснут (глухой «бух» вместо звона); основную энергию даёт шумовое тело в слое
+/*const Mode kDayanPalm[] = {
+    { 0.85f, 1.00f, 1.00f, 1.0f },
+    { 1.32f, 0.55f, 0.55f, 0.9f },
+    { 1.85f, 0.30f, 0.35f, 0.7f },
+    { 2.50f, 0.15f, 0.22f, 0.5f },
+    { 3.30f, 0.06f, 0.14f, 0.4f },
+};*/
+
 const Mode kDayanPalm[] = {
-    { 1.00f, 1.00f, 1.00f, 1.0f },
-    { 1.56f, 0.28f, 0.35f, 0.8f },
-    { 2.12f, 0.12f, 0.20f, 0.6f },
-    { 2.85f, 0.05f, 0.12f, 0.4f },
+    { 0.90f, 1.00f, 1.00f, 0.6f },
+    { 1.48f, 0.25f, 0.30f, 0.4f },
+    { 2.15f, 0.06f, 0.14f, 0.2f },
 };
-
-
 
 const Mode kDayanNa[] = {
     { 1.00f, 0.30f, 1.00f, 1.0f },
@@ -2955,9 +2961,9 @@ Layer tabla_treble_layer (Stroke s)
                      { 3200.0f, 1.3f, 0.0060f, 0.55f }, 0.85f };
 
         case Stroke::Palm:
-            return { kDayanPalm, mode_count(kDayanPalm), 0.14f,
-                { 0.70f, 0.014f, 0.0f, 0.15f },
-                { 1450.0f, 0.85f, 0.0090f, 0.65f }, 0.90f };
+            return { kDayanPalm, mode_count(kDayanPalm), 0.11f,
+                { 0.80f, 0.018f, 0.0f, 0.10f },
+                { 420.0f, 0.55f, 0.012f, 0.45f }, 0.85f };
 
         case Stroke::Na:
         default:
@@ -3229,6 +3235,7 @@ Stroke stroke_from_name (const std::string& name, Stroke def)
     if (suffix == "te" || suffix == "tit")       return Stroke::Te;
     if (suffix == "ti" || suffix == "ra" || suffix == "re")
                                                  return Stroke::Ti;
+    if (suffix == "palm" || suffix == "slap")    return Stroke::Palm;
     if (suffix == "ge" || suffix == "ghe")       return Stroke::Ge;
     if (suffix == "ka" || suffix == "kat")       return Stroke::Ka;
     if (suffix == "dhin")                        return Stroke::Dhin;
@@ -3399,6 +3406,7 @@ juce::AudioBuffer<float>* render_tabla (const std::string& formula_str, int samp
 
     const CommonParams c = read_common(formula_str, 165.0f, 0.5f, 0.08f);
 
+    float tone_override = 0.0f;
     std::vector<ActiveLayer> layers;
 
     switch (stroke)
@@ -3414,7 +3422,9 @@ juce::AudioBuffer<float>* render_tabla (const std::string& formula_str, int samp
 
         case Stroke::Palm:
             add_treble(layers, tabla_treble_layer(Stroke::Palm), c, 0x2F2Fu);
-            break;
+            if (parse_synth_params(formula_str).count("tone") == 0)
+                tone_override = 1500.0f;
+        break;
 
         case Stroke::Ge:
             add_bass(layers, tabla_bass_layer(Stroke::Ge), c, c.bal, 0x5555u);
@@ -3442,7 +3452,7 @@ juce::AudioBuffer<float>* render_tabla (const std::string& formula_str, int samp
     }
 
     return mix_layers(layers.data(), static_cast<int>(layers.size()), samplerate,
-                      c.beat, c.snap, c.tone, c.drive, c.gain);
+                      c.beat, c.snap, (tone_override > 0.0f ? tone_override : c.tone), c.drive, c.gain);
 }
 
 
@@ -3458,6 +3468,9 @@ juce::AudioBuffer<float>* render_dholak (const std::string& formula_str, int sam
 
     const CommonParams c = read_common(formula_str, 310.0f, 82.0f / 310.0f, 0.0f);
 
+
+
+    float tone_override = 0.0f;
     std::vector<ActiveLayer> layers;
 
     switch (stroke)
@@ -3480,8 +3493,12 @@ juce::AudioBuffer<float>* render_dholak (const std::string& formula_str, int sam
             break;
     }
 
+    const float beat_eff = (stroke == Stroke::Palm) ? (c.beat * 0.15f) : c.beat;
     return mix_layers(layers.data(), static_cast<int>(layers.size()), samplerate,
-                      c.beat, c.snap, c.tone, c.drive, c.gain);
+                      beat_eff, c.snap, (tone_override > 0.0f ? tone_override : c.tone), c.drive, c.gain);
+
+   // return mix_layers(layers.data(), static_cast<int>(layers.size()), samplerate,
+     //                 c.beat, c.snap, c.tone, c.drive, c.gain);
 }
 
 
