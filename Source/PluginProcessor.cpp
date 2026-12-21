@@ -440,17 +440,16 @@ bool CAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 //#define VSENSE 0.0
 
 
+static constexpr float min = 0.1f;
+// velocity should logarithmically map onto [min..1]
+static const float logrange = logf (1.0f / min);
+
 float VelocityToLevel (int velocity)
 {
-  float min = 0.1f;
-// velocity should logarithmically map onto [min..1]
-
-  float logrange = logf (1.0f / min);
   float vcurve = powf ((float (velocity - 1) / 126.0f), 0.8f);
 
   return min * expf (logrange * vcurve);
 }
-
 
 //==============================================================================
 bool CAudioProcessor::hasEditor() const
@@ -1157,7 +1156,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
        if (! l)
           {
            //сбой слоя, идем на следующий слот
-           std::cout << "!l at s->current_layer:" << s->current_layer << "\n";
+          // std::cout << "!l at s->current_layer:" << s->current_layer << "\n";
            continue;
           }
 

@@ -2337,6 +2337,7 @@ void CDrumKitsScanner::scan()
 
 #if !defined(_WIN32) || !defined(_WIN64)
 
+  v_kits_locations.push_back (get_home_dir() + "/drum_sklad");
   v_kits_locations.push_back ("/usr/share/hydrogen/data/drumkits");
   v_kits_locations.push_back ("/usr/local/share/hydrogen/data/drumkits");
   v_kits_locations.push_back ("/usr/share/drmr/drumkits");
@@ -2348,7 +2349,6 @@ void CDrumKitsScanner::scan()
   v_kits_locations.push_back (get_home_dir() + "/.drmr/drumkits");
   v_kits_locations.push_back (get_home_dir() + "/drumrox-kits");
   v_kits_locations.push_back (get_home_dir() + "/drumlabooh-kits");
-  v_kits_locations.push_back (get_home_dir() + "/drum_sklad");
   v_kits_locations.push_back (get_home_dir() + "/drum_dirs");
   
   v_kits_locations.push_back (get_home_dir() + "/sfz-kits");
@@ -2408,7 +2408,7 @@ void CDrumKitsScanner::scan()
      v_kits_locations.push_back (user_dir);
 */
 
-  std::string user_dirs_fname = get_home_dir() + "C:\\drumlabooh\\user-dirs.txt";
+  std::string user_dirs_fname = "C:\\drumlabooh\\user-dirs.txt";
   std::vector <std::string> v_user_dirs;
   
   if (file_exists (user_dirs_fname))
@@ -2452,8 +2452,9 @@ void CDrumKitsScanner::scan()
           v_kits_dirs.insert (v_kits_dirs.end(), v_kits_dirs_t.begin(), v_kits_dirs_t.end());
       }
 
-  std::sort (v_kits_dirs.begin(), v_kits_dirs.end());
-  v_kits_dirs.erase (std::unique (v_kits_dirs.begin(), v_kits_dirs.end() ), v_kits_dirs.end() );
+   //В 15.0!
+  //std::sort (v_kits_dirs.begin(), v_kits_dirs.end());
+  //v_kits_dirs.erase (std::unique (v_kits_dirs.begin(), v_kits_dirs.end() ), v_kits_dirs.end() );
 
   for (std::string kd: v_kits_dirs)
       {
@@ -2469,9 +2470,13 @@ void CDrumKitsScanner::scan()
           {
            std::string kit_name = get_last_part (kd);
            
-           map_kits.insert (std::pair<std::string,std::string> (kit_name, kd));
-           v_kits_names.push_back (kit_name);
-           
+      //     map_kits.insert (std::pair<std::string,std::string> (kit_name, kd));
+      //     v_kits_names.push_back (kit_name);
+           //15.0
+           auto res = map_kits.insert (std::pair<std::string, std::string> (kit_name, kd));
+           if (res.second)
+             v_kits_names.push_back (kit_name);
+
            continue;
           }
        
