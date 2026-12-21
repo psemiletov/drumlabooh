@@ -68,7 +68,8 @@ public:
         // Метод отбраковки для устранения смещения
         uint64_t limit = std::numeric_limits<uint64_t>::max() - 
                         (std::numeric_limits<uint64_t>::max() % (range + 1));
-        while (raw > limit) {
+        while (raw > limit)
+        {
             raw = nextRaw();
         }
         
