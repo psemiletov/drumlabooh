@@ -986,9 +986,6 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
   mix_analog_amount = *(global_analog_amount);
   mix_analog_amount_on = *global_analog_on > 0.5f;
 
-  //float pan_sum = 0.0f;
-  //float vol_sum = 0.0f;
-
   int int_panner_mode = *panner_mode;
 
   for (size_t i = 0; i < 36; i++)
