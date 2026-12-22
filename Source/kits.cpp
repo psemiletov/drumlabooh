@@ -21,6 +21,8 @@ this code is the public domain
 
 #include "kits.h"
 #include "utl.h"
+#include "pairfile.h"
+
 #include "resampler.h"
 
 #include "synth.h"
@@ -2327,9 +2329,26 @@ CDrumKitsScanner::~CDrumKitsScanner()
 
 void CDrumKitsScanner::scan()
 {
-//  CPairFile pf;
-   
+
   std::vector <std::string> v_kits_locations;
+
+  CPairFile options;
+
+  #if !defined(_WIN32) || !defined(_WIN64)
+
+  std::string options_fname = get_home_dir() + "/.config/drumlabooh/config.conf";
+
+  #else
+
+  std::string options_fname = "C:\\drumlabooh\\config.conf";
+
+  #endif
+
+  options.load (options_fname);
+
+  bool scan_hydrogen_kits = options.get_bool ("scan_hydrogen_kits", true);
+  bool scan_sfz_kits = options.get_bool ("scan_hydrogen_kits", true);
+
 
   v_kits_dirs.clear();
   v_kits_names.clear();
@@ -2338,22 +2357,27 @@ void CDrumKitsScanner::scan()
 #if !defined(_WIN32) || !defined(_WIN64)
 
   v_kits_locations.push_back (get_home_dir() + "/drum_sklad");
-  v_kits_locations.push_back ("/usr/share/hydrogen/data/drumkits");
-  v_kits_locations.push_back ("/usr/local/share/hydrogen/data/drumkits");
-  v_kits_locations.push_back ("/usr/share/drmr/drumkits");
+  v_kits_locations.push_back (get_home_dir() + "/drumlabooh-kits");
+  v_kits_locations.push_back (get_home_dir() + "/drum_dirs");
+  v_kits_locations.push_back (get_home_dir() + "/drumrox-kits");
+
   v_kits_locations.push_back ("/usr/share/drumrox-kits");
   v_kits_locations.push_back ("/usr/share/drumlabooh-kits");
   v_kits_locations.push_back ("/usr/local/share/drumlabooh-kits");
 
-  v_kits_locations.push_back (get_home_dir() + "/.hydrogen/data/drumkits");
-  v_kits_locations.push_back (get_home_dir() + "/.drmr/drumkits");
-  v_kits_locations.push_back (get_home_dir() + "/drumrox-kits");
-  v_kits_locations.push_back (get_home_dir() + "/drumlabooh-kits");
-  v_kits_locations.push_back (get_home_dir() + "/drum_dirs");
-  
-  v_kits_locations.push_back (get_home_dir() + "/sfz-kits");
- 
-  
+  if (scan_hydrogen_kits)
+     {
+      v_kits_locations.push_back (get_home_dir() + "/.hydrogen/data/drumkits");
+      v_kits_locations.push_back ("/usr/share/hydrogen/data/drumkits");
+      v_kits_locations.push_back ("/usr/local/share/hydrogen/data/drumkits");
+      v_kits_locations.push_back (get_home_dir() + "/.drmr/drumkits");
+      v_kits_locations.push_back ("/usr/share/drmr/drumkits");
+     }
+
+  if (scan_sfz_kits)
+     v_kits_locations.push_back (get_home_dir() + "/sfz-kits");
+
+
   std::string user_dirs_fname = get_home_dir() + "/.config/drumlabooh/user-dirs.txt";
   std::vector <std::string> v_user_dirs;
   
@@ -2365,48 +2389,25 @@ void CDrumKitsScanner::scan()
           v_user_dirs = split_string_to_vector (user_dirs, "\n", false);
           v_kits_locations.insert(v_kits_locations.end(), v_user_dirs.begin(), v_user_dirs.end());
          }
-     
-    }
-  
-  /*
-  pf.load (get_home_dir() + "/.config/drumlabooh.conf");
-  std::string user_dir = pf.get_string ("user_dir");
-  
-  std::cout << "user_dir: " << user_dir << std::endl;
-  
-  if (! user_dir.empty()) 
-     v_kits_locations.push_back (user_dir);
-     
-  */
-  
-  
-/*
-  juce::File home_location = File::getSpecialLocation	(juce::File::SpecialLocationType::userHomeDirectory);
-  const String & fnm = home_location.getFullPathName();
-  std::string sfnm (fnm.toStdString());
-  sfnm += "\\";
-  */
-#else
+     }
 
- // juce::File home_location = File::getSpecialLocation	(juce::File::SpecialLocationType::userHomeDirectory);
+#else
 
 
   v_kits_locations.push_back ("c:\\drum_sklad");
   v_kits_locations.push_back ("c:\\drum_dirs");
   v_kits_locations.push_back ("c:\\drumlabooh-kits");
-  v_kits_locations.push_back ("c:\\sfz-kits");
   
   v_kits_locations.push_back ("d:\\drumlabooh-kits");
-  v_kits_locations.push_back ("d:\\sfz-kits");
   v_kits_locations.push_back ("d:\\drum_dirs");
-/*
-  pf.load ("C:\\drumlabooh.conf");
-  std::string user_dir = pf.get_string ("user_dir");
-  
-  
-  if (! user_dir.empty()) 
-     v_kits_locations.push_back (user_dir);
-*/
+
+
+  if (scan_sfz_kits)
+     {
+      v_kits_locations.push_back ("c:\\sfz-kits");
+      v_kits_locations.push_back ("d:\\sfz-kits");
+     }
+
 
   std::string user_dirs_fname = "C:\\drumlabooh\\user-dirs.txt";
   std::vector <std::string> v_user_dirs;
@@ -2419,7 +2420,6 @@ void CDrumKitsScanner::scan()
           v_user_dirs = split_string_to_vector (user_dirs, "\r\n", false);
           v_kits_locations.insert(v_kits_locations.end(), v_user_dirs.begin(), v_user_dirs.end());
          }
-     
     }
   
   
@@ -2430,9 +2430,12 @@ void CDrumKitsScanner::scan()
   std::string sfnm (fnm.toStdString());
   sfnm += "\\";
   sfnm += ".hydrogen\\data\\drumkits"; //for example. C://Users/test/.hydrogen/data/
-  v_kits_locations.push_back (sfnm);
 
-  v_kits_locations.push_back ("C:\\Program Files\\Hydrogen\\data\\drumkits");
+  if (scan_hydrogen_kits))
+     {
+      v_kits_locations.push_back (sfnm);
+      v_kits_locations.push_back ("C:\\Program Files\\Hydrogen\\data\\drumkits");
+     }
 
   
   /*

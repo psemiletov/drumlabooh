@@ -119,17 +119,6 @@ public:
 };
 
 
-/*
-class CTimer: public juce::HighResolutionTimer
-{
-public:
-
-  CTimer() {};
-  CAudioProcessorEditor *uplink = 0;
-  void hiResTimerCallback() override;
-};
-*/
-
 class CTimer : public juce::Timer
 {
 public:

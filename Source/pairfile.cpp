@@ -90,17 +90,23 @@ void CPairFile::set_int (const string &key, int value)
 }
 
 
-bool CPairFile::get_bool (const string &key, bool def_value)
+bool CPairFile::get_bool(const string &key, bool def_value)
 {
-  bool result = def_value;
+  auto it = values.find(key);
+  if (it == values.end() || it->second.empty())
+    return def_value;
 
-  if (values.find (key) == values.end())
-     return result;
+  string v = it->second;
+  std::transform(v.begin(), v.end(), v.begin(),
+                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
-  if (values[key] == "true")
-     return true;
+  if (v == "true" || v == "1" || v == "yes" || v == "on")
+    return true;
 
-  return result;
+  if (v == "false" || v == "0" || v == "no" || v == "off")
+    return false;
+
+  return def_value;
 }
 
 
@@ -221,7 +227,7 @@ CPairFile::CPairFile (const string &fname, bool from_data)
   infile.close();
 };
 
-
+/*
 CPairFile::CPairFile (int argc, char *argv[])
 {
   stringstream st;
@@ -259,7 +265,31 @@ CPairFile::CPairFile (int argc, char *argv[])
         }
 
 }
+*/
 
+CPairFile::CPairFile (int argc, char *argv[])
+{
+  for (int i = 1; i < argc; ++i)
+  {
+    if (! argv[i] || argv[i][0] == '\0')
+      continue;
+
+    string line (argv[i]);
+    size_t pos = line.find ('=');
+
+    if (pos == string::npos)
+    {
+      values[line] = "true";
+      continue;
+    }
+
+    string a = trim (line.substr (0, pos));
+    string b = trim (line.substr (pos + 1));
+
+    if (! a.empty())
+      values[a] = b;
+  }
+}
 
 CPairFile::CPairFile()
 {

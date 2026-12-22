@@ -68,159 +68,6 @@ bool CDocumentWindow::keyPressed (const KeyPress &key)
   return false;
 }
 
-/*
-CFx::CFx()
-{
-  int xoffs = XFILLER * 2;
-  int yoffs = YFILLER * 2;
-
-  addChildComponent (gr_group_analog);
-  gr_group_analog.setText ("ANALOG");
-
-  bt_analog.setButtonText ("ON");
-  addAndMakeVisible (bt_analog);
-  bt_analog.setTopLeftPosition (xoffs, yoffs);
-  bt_analog.setSize (48, 32);
-
-  addAndMakeVisible (sl_analog_amount);
-
-  sl_analog_amount.setTopLeftPosition (bt_analog.getX(), bt_analog.getBottom());
-  sl_analog_amount.setSize (82, 82);
-
-  sl_analog_amount.setSliderStyle (juce::Slider::Rotary);
-  sl_analog_amount.setTextBoxStyle (juce::Slider::NoTextBox, false, 80, 20);
-  sl_analog_amount.setTooltip ("Amount");
-
-  gr_group_analog.setTopLeftPosition (XFILLER, YFILLER);
-  gr_group_analog.setSize (sl_analog_amount.getWidth() + XFILLER * 2,
-                           sl_analog_amount.getHeight() + YFILLER + bt_analog.getHeight() + YFILLER);
-
-  gr_group_analog.setVisible (true);
-
-  xoffs = gr_group_analog.getWidth() + XFILLER * 2;
-  yoffs = YFILLER * 2;
-
-  //LP ///////////////////////////////
-
-  addChildComponent (gr_group_lp);
-  gr_group_lp.setText ("LP");
-
-  bt_lp.setButtonText ("ON");
-  addAndMakeVisible (bt_lp);
-  bt_lp.setTopLeftPosition (xoffs, yoffs);
-  bt_lp.setSize (48, 32);
-
-  xoffs += bt_lp.getWidth();
-  xoffs += XFILLER;
-
-  addAndMakeVisible (sl_lp_cutoff);
-
-  sl_lp_cutoff.setTopLeftPosition (xoffs, yoffs);
-  sl_lp_cutoff.setSize (68, 32);
-  sl_lp_cutoff.setSliderStyle (juce::Slider::LinearHorizontal);
-  sl_lp_cutoff.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
-  sl_lp_cutoff.setTooltip ("Cutoff");
-
-  xoffs += sl_lp_cutoff.getWidth();
-  xoffs += XFILLER;
-
-  addAndMakeVisible (sl_lp_reso);
-  
-  sl_lp_reso.setTopLeftPosition (xoffs, yoffs);
-  sl_lp_reso.setSize (68, 32);
-  sl_lp_reso.setSliderStyle (juce::Slider::LinearHorizontal);
-  sl_lp_reso.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
-  sl_lp_reso.setTooltip ("Reso");
-
-  xoffs += sl_lp_reso.getWidth();
-  xoffs += XFILLER;
-
-  gr_group_lp.setTopLeftPosition (gr_group_analog.getWidth() + XFILLER * 2, YFILLER);
-  gr_group_lp.setSize (bt_lp.getWidth() + XFILLER + sl_lp_reso.getWidth() + XFILLER + sl_lp_reso.getWidth() + XFILLER ,
-                       bt_lp.getHeight() + YFILLER * 2);
-
-  gr_group_lp.setVisible (true);
-
-
-  //HP ///////////////////////////////
-
-  xoffs = gr_group_analog.getWidth() + XFILLER * 2;
-  yoffs = gr_group_lp.getBottom() + YFILLER * 2;
-
-  addChildComponent (gr_group_hp);
-  gr_group_hp.setText ("HP");
-
-  bt_hp.setButtonText ("ON");
-  addAndMakeVisible (bt_hp);
-  bt_hp.setTopLeftPosition (xoffs, yoffs);
-  bt_hp.setSize (48, 32);
-
-  xoffs += bt_hp.getWidth();
-  xoffs += XFILLER;
-
-  addAndMakeVisible (sl_hp_cutoff);
-
-  sl_hp_cutoff.setTopLeftPosition (xoffs, yoffs);
-  sl_hp_cutoff.setSize (68, 32);
-  sl_hp_cutoff.setSliderStyle (juce::Slider::LinearHorizontal);
-  sl_hp_cutoff.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
-  sl_hp_cutoff.setTooltip ("Cutoff");
-
-  xoffs += sl_hp_cutoff.getWidth();
-  xoffs += XFILLER;
-
-  addAndMakeVisible (sl_hp_reso);
-  
-  sl_hp_reso.setTopLeftPosition (xoffs, yoffs);
-  sl_hp_reso.setSize (68, 32);
-  sl_hp_reso.setSliderStyle (juce::Slider::LinearHorizontal);
-  sl_hp_reso.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
-  sl_hp_reso.setTooltip ("Reso");
-
-  xoffs += sl_hp_reso.getWidth();
-  xoffs += XFILLER;
-
-  gr_group_hp.setTopLeftPosition (gr_group_lp.getX(), gr_group_lp.getBottom() + YFILLER);
-  gr_group_hp.setSize (bt_hp.getWidth() + XFILLER + sl_hp_reso.getWidth() + XFILLER + sl_hp_reso.getWidth() + XFILLER,
-                       bt_hp.getHeight() + YFILLER * 2);
-
-  gr_group_hp.setVisible (true);
-
-//  setSize (gr_group_analog.getWidth() + XFILLER + gr_group_lp.getWidth() + XFILLER * 2,
-  //         gr_group_lp.getHeight() + gr_group_lp.getHeight() + YFILLER * 3);
-
-
-  // LIVE ///////////////////////////////
-
-  xoffs = gr_group_lp.getRight() + XFILLER;
-  yoffs = YFILLER * 2;
-
-  addChildComponent (gr_group_live);
-  gr_group_live.setText ("LIVE");
-
-  gr_group_live.setTopLeftPosition (xoffs, YFILLER);
-  gr_group_live.setSize (82 + XFILLER * 2,
-                         gr_group_lp.getHeight() + gr_group_hp.getHeight() + YFILLER);
-  gr_group_live.setVisible (true);
-
-  addAndMakeVisible (sl_live_amount);
-
-  // Выравнивание по центру: вычисляем Y от центра группы gr_group_live
-  int live_slider_y = gr_group_live.getY() + (gr_group_live.getHeight() - 82) / 2 + 4;
-
-  sl_live_amount.setTopLeftPosition (gr_group_live.getX() + XFILLER, live_slider_y);
-  sl_live_amount.setSize (82, 82);
-
-  sl_live_amount.setSliderStyle (juce::Slider::Rotary);
-  sl_live_amount.setTextBoxStyle (juce::Slider::NoTextBox, false, 80, 20);
-  sl_live_amount.setTooltip ("Live micro-variation amount");
-  sl_live_amount.setColour (juce::Slider::thumbColourId, juce::Colours::lightgreen);
-
-  // Обновляем общую ширину окна CFx
-  setSize (gr_group_live.getRight() + XFILLER * 2,
-           gr_group_lp.getHeight() + gr_group_hp.getHeight() + YFILLER * 3);
-}
-*/
 
 CFx::CFx()
 {
@@ -685,36 +532,36 @@ CDrumCell::CDrumCell()
   bt_cell_minus.setTooltip ("Alternate-sample drum kit: previous sample");
 
   bt_cell_minus.onClick = [this] {
-    if (! editor)
-      return;
+                                  if (! editor)
+                                      return;
 
-    if (! editor->audioProcessor.drumkit)
-      return;
+                                  if (! editor->audioProcessor.drumkit)
+                                      return;
 
-    CDrumSample *s = editor->audioProcessor.drumkit->a_samples [cell_number];
+                                  CDrumSample *s = editor->audioProcessor.drumkit->a_samples [cell_number];
 
-    if (s)
-      if (s->layer_index_mode != LAYER_INDEX_MODE_ALT)
-      {
-        editor->log ("NO ALT SAMPLES!\n");
-        return;
-      }
+                                  if (s)
+                                     if (s->layer_index_mode != LAYER_INDEX_MODE_ALT)
+                                        {
+                                         editor->log ("NO ALT SAMPLES!\n");
+                                         return;
+                                        }
 
-      editor->tmr_leds.stopTimer();
-    editor->audioProcessor.suspendProcessing (true);
+                                  editor->tmr_leds.stopTimer();
+                                  editor->audioProcessor.suspendProcessing (true);
 
-    editor->need_to_update_cells = false;
+                                  editor->need_to_update_cells = false;
 
-    s->sample_prev();
-    std::string cell_caption = s->get_name (true);
-    set_name (cell_caption);
+                                  s->sample_prev();
+                                  std::string cell_caption = s->get_name (true);
+                                  set_name (cell_caption);
 
-    editor->audioProcessor.drumkit->loaded = true;
+                                  editor->audioProcessor.drumkit->loaded = true;
 
-    editor->audioProcessor.suspendProcessing (false);
-    editor->tmr_leds.startTimer (1000 / 15);
-    return;
-  };
+                                  editor->audioProcessor.suspendProcessing (false);
+                                  editor->tmr_leds.startTimer (1000 / 15);
+                                  return;
+                                 };
 
   // Сдвигаем xoffs правее кнопок плюс/минус для текстового поля
   xoffs += bt_cell_plus.getWidth();
@@ -755,23 +602,23 @@ CDrumCell::CDrumCell()
 
 
   bt_fx.onClick = [this] {
-    if (! wnd_fx)
-    {
-      wnd_fx = new CDocumentWindow ("FX", Colours::darkslategrey, DocumentWindow::TitleBarButtons::closeButton, false);
-      wnd_fx->setContentNonOwned (&fx, true);
-    }
+                          if (! wnd_fx)
+                             {
+                              wnd_fx = new CDocumentWindow ("FX", Colours::darkslategrey, DocumentWindow::TitleBarButtons::closeButton, false);
+                              wnd_fx->setContentNonOwned (&fx, true);
+                             }
 
-    if (! wnd_fx)
-      return;
+                          if (! wnd_fx)
+                              return;
 
-    if (wnd_fx->isOnDesktop())
-      wnd_fx->removeFromDesktop();
-    else
-      wnd_fx->addToDesktop();
+                          if (wnd_fx->isOnDesktop())
+                              wnd_fx->removeFromDesktop();
+                          else
+                              wnd_fx->addToDesktop();
 
-    wnd_fx->setVisible (! wnd_fx->isVisible());
-    wnd_fx->setTopLeftPosition (bt_fx.getScreenX() + bt_fx.getWidth(), bt_fx.getScreenY() + bt_fx.getHeight());
-  };
+                          wnd_fx->setVisible (! wnd_fx->isVisible());
+                          wnd_fx->setTopLeftPosition (bt_fx.getScreenX() + bt_fx.getWidth(), bt_fx.getScreenY() + bt_fx.getHeight());
+                         };
 }
 
 
@@ -898,11 +745,9 @@ void CAudioProcessorEditor::load_kit()
 
   for (size_t i = 0; i < 36; i++)
       {
+       drumcells[i].cell_label.setTooltip ("");
+
        CDrumSample *s = audioProcessor.drumkit->a_samples[i];
-       
-       drumcells[i].cell_label.setTooltip ("");  
-         
-       
        if (! s)
           continue;
         
@@ -927,8 +772,6 @@ void CAudioProcessorEditor::load_kit()
        std::string midi_note_auto = "if MIDI map mode = Auto, MIDI note #: " + std::to_string (i + audioProcessor.base_note_number); 
        std::string midi_note_kit = "if MIDI map mode = Kit, MIDI note #: "; 
         
-      // int mapped_note = -1;
-       
        if (s->mapped_note != -1)    
            midi_note_kit += std::to_string (s->mapped_note); 
        else    
@@ -939,20 +782,15 @@ void CAudioProcessorEditor::load_kit()
       std::string tooltip = midi_note_auto + "\n" + midi_note_kit + "\n" + layers_count;   
          
       drumcells[i].cell_label.setTooltip (tooltip);  
-          
-          
-          
-       drumcells[i].set_name (cell_name);
-      }
-
+      drumcells[i].set_name (cell_name);
+     }
 
     l_kit_name.setText (audioProcessor.drumkit->kit_name, juce::dontSendNotification);
     kit_image.setVisible (false);
-
    
     std::cout << "audioProcessor.drumkit->kit_name: " << audioProcessor.drumkit->kit_name << std::endl;   
 
-    //ниже какая-то хрень, ибо audioProcessor.drumkit->image_fname кажется всегда не пустой и всегда там что-то есть
+    //FIXME ниже какая-то хрень, ибо audioProcessor.drumkit->image_fname кажется всегда не пустой и всегда там что-то есть
     
     if (is_image (audioProcessor.drumkit->image_fname))
     if (file_exists (audioProcessor.drumkit->image_fname))
@@ -963,21 +801,6 @@ void CAudioProcessorEditor::load_kit()
         juce::Image im = juce::ImageFileFormat::loadFrom (fl);
         kit_image.setImage (im);
       }
-//   else
-   //if (audioProcessor.drumkit->kit_type != KIT_TYPE_HYDROGEN)   
-  /*     {
-        kit_image.setImage (juce::Image());
-        kit_image.setVisible (false);
-        l_kit_name.setText (audioProcessor.drumkit->kit_name, juce::dontSendNotification);
-       }
-    */   
-//  if (audioProcessor.drumkit->kit_type == KIT_TYPE_HYDROGEN)     
-  //   l_kit_name.setText (audioProcessor.drumkit->kit_name, juce::dontSendNotification);
-     
-         
-//      {
-  //     kit_image.setImage (kit_image_default);
-     // }
    
    log (audioProcessor.drumkit->get_description());
 }
@@ -1807,41 +1630,43 @@ void CAudioProcessorEditor::sliderValueChanged (juce::Slider* slider)
 void CTimer::timerCallback()
 {
   if (! uplink)
-    return;
+     return;
 
   if (! uplink->isVisible())
-    return;
+     return;
 
   if (! uplink->audioProcessor.drumkit)
-    return;
+     return;
 
   if (uplink->need_to_update_cells && uplink->audioProcessor.drumkit->loaded)
-  {
-    uplink->need_to_update_cells = false;
-    uplink->load_kit();
-  }
+     {
+      uplink->need_to_update_cells = false;
+      uplink->load_kit();
+     }
 
-  //  for (int i = 0; i < uplink->audioProcessor.drumkit->v_samples.size(); i++)
+
   for (int i = 0; i < 36; i++)
-  {
-    CDrumSample *s = 0;
-    s = uplink->audioProcessor.drumkit->a_samples[i];
+      {
+       CDrumSample *s = 0;
+       s = uplink->audioProcessor.drumkit->a_samples[i];
 
-    if (! s)
-      continue;
+       if (! s)
+          continue;
 
-    #ifndef MULTICHANNEL
-    bool mute = *(uplink->audioProcessor.mutes[i]) > 0.5f;
+       #ifndef MULTICHANNEL
 
-    if (mute)
-    {
-      uplink->drumcells[i].led.is_on = false;
-      uplink->drumcells[i].led.velocity = 0;
+       bool mute = *(uplink->audioProcessor.mutes[i]) > 0.5f;
 
-      continue;
-    }
+       if (mute)
+          {
+           uplink->drumcells[i].led.is_on = false;
+           uplink->drumcells[i].led.velocity = 0;
 
-    #endif
+           continue;
+          }
+
+      #endif
+
     bool actv = s->active;
     uplink->drumcells[i].led.is_on = actv;
     uplink->drumcells[i].led.velocity = s->velocity;
