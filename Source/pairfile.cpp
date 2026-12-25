@@ -270,25 +270,25 @@ CPairFile::CPairFile (int argc, char *argv[])
 CPairFile::CPairFile (int argc, char *argv[])
 {
   for (int i = 1; i < argc; ++i)
-  {
-    if (! argv[i] || argv[i][0] == '\0')
-      continue;
+      {
+       if (! argv[i] || argv[i][0] == '\0')
+           continue;
 
-    string line (argv[i]);
-    size_t pos = line.find ('=');
+       std::string line (argv[i]);
+       size_t pos = line.find ('=');
 
-    if (pos == string::npos)
-    {
-      values[line] = "true";
-      continue;
-    }
+       if (pos == string::npos)
+          {
+           values[line] = "true";
+           continue;
+          }
 
-    string a = trim (line.substr (0, pos));
-    string b = trim (line.substr (pos + 1));
+      std::string a = trim (line.substr (0, pos));
+      std::string b = trim (line.substr (pos + 1));
 
-    if (! a.empty())
-      values[a] = b;
-  }
+      if (! a.empty())
+         values[a] = b;
+     }
 }
 
 CPairFile::CPairFile()

@@ -161,7 +161,7 @@ CFx::CFx()
 
   sl_live_amount.setSliderStyle (juce::Slider::Rotary);
   sl_live_amount.setTextBoxStyle (juce::Slider::NoTextBox, false, 80, 20);
-  sl_live_amount.setTooltip ("Adds subtle micro-variations to the sound. Active when Filters are enabled.");
+  sl_live_amount.setTooltip ("Adds micro-variations to the sound. Active when Filters are enabled.");
   sl_live_amount.setColour (juce::Slider::thumbColourId, juce::Colours::lightgreen);
 
 
@@ -193,6 +193,7 @@ CFx::CFx()
   setSize (gr_group_analog.getRight() + XFILLER * 2,
            gr_group_lp.getHeight() + gr_group_hp.getHeight() + YFILLER * 3);
 }
+
 
 CFx::~CFx()
 {
@@ -482,36 +483,36 @@ CDrumCell::CDrumCell()
 
   bt_cell_plus.onClick = [this] {
 
-  if (! editor)
-      return;
+                                 if (! editor)
+                                     return;
 
-  if (editor->audioProcessor.drumkit)
-     {
-      CDrumSample *s = editor->audioProcessor.drumkit->a_samples [cell_number];
+                                 if (editor->audioProcessor.drumkit)
+                                    {
+                                     CDrumSample *s = editor->audioProcessor.drumkit->a_samples [cell_number];
 
-      if (! s)
-         return;
+                                     if (! s)
+                                        return;
 
-      if (s->layer_index_mode != LAYER_INDEX_MODE_ALT)
-         return;
+                                     if (s->layer_index_mode != LAYER_INDEX_MODE_ALT)
+                                        return;
 
-      editor->tmr_leds.stopTimer();
-      editor->audioProcessor.suspendProcessing (true);
+                                     editor->tmr_leds.stopTimer();
+                                     editor->audioProcessor.suspendProcessing (true);
 
-      editor->need_to_update_cells = false;
+                                     editor->need_to_update_cells = false;
 
-      s->sample_next();
-      std::string cell_caption = s->get_name (true);
-      set_name (cell_caption);
+                                     s->sample_next();
+                                     std::string cell_caption = s->get_name (true);
+                                     set_name (cell_caption);
 
-      editor->audioProcessor.drumkit->loaded = true;
+                                     editor->audioProcessor.drumkit->loaded = true;
 
-      editor->audioProcessor.suspendProcessing (false);
-      editor->tmr_leds.startTimer (1000 / 15);
-      return;
-    }
+                                     editor->audioProcessor.suspendProcessing (false);
+                                     editor->tmr_leds.startTimer (1000 / 15);
+                                     return;
+                                    }
 
-  };
+                                  };
 
   addAndMakeVisible (bt_cell_minus);
 
