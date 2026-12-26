@@ -930,7 +930,7 @@ valueTreeState (vts)
 
   #endif
 
-  std::cout << "options_fname: " << options_fname << "\n";
+  //std::cout << "options_fname: " << options_fname << "\n";
 
   options.load (options_fname);
 
@@ -1012,7 +1012,7 @@ valueTreeState (vts)
 
   addAndMakeVisible (l_kit_name);
 
-  l_kit_name.setText ("EMPTY KIT",  NotificationType::dontSendNotification);
+  l_kit_name.setText ("EMPTY KIT", NotificationType::dontSendNotification);
   l_kit_name.setFont (f_kitname_font);
   l_kit_name.setSize (280, 48);
 
@@ -1063,56 +1063,57 @@ valueTreeState (vts)
 
   bt_file_open.onClick = [this] {
 
-    dlg_fileopen = std::make_unique<juce::FileChooser> ("Select file to load...",
-                                                        File::getSpecialLocation (juce::File::userHomeDirectory),
-                                                        "*.xml;*.txt;*.sfz;*.labooh");
+                                 dlg_fileopen = std::make_unique<juce::FileChooser> ("Select file to load...",
+                                                File::getSpecialLocation (juce::File::userHomeDirectory),
+                                                "*.xml;*.txt;*.sfz;*.labooh");
 
-    auto folderChooserFlags = juce::FileBrowserComponent::openMode;
+                                 auto folderChooserFlags = juce::FileBrowserComponent::openMode;
 
-    dlg_fileopen->launchAsync (folderChooserFlags, [this] (const juce::FileChooser& chooser)
-    {
-      juce::File f (dlg_fileopen->getResult());
-      if (! f.exists())
-        return;
+                                 dlg_fileopen->launchAsync (folderChooserFlags, [this] (const juce::FileChooser& chooser)
+                                                                                {
+                                                                                 juce::File f (dlg_fileopen->getResult());
 
-      std::string full (f.getFullPathName().toRawUTF8());
+                                                                                 if (! f.exists())
+                                                                                     return;
 
-      bool supported = false;
+                                                                                 std::string full (f.getFullPathName().toRawUTF8());
 
-      if (ends_with (full, ".xml"))
-        supported = true;
+                                                                                 bool supported = false;
 
-      if (ends_with (full, ".sfz"))
-        supported = true;
+                                                                                 if (ends_with (full, ".xml"))
+                                                                                     supported = true;
 
-      if (ends_with (full, "drumkit.txt"))
-        supported = true;
+                                                                                 if (ends_with (full, ".sfz"))
+                                                                                     supported = true;
 
-      if (ends_with (full, "drumkit.labooh"))
-        supported = true;
+                                                                                 if (ends_with (full, "drumkit.txt"))
+                                                                                     supported = true;
 
-      if (ends_with (full, "drumkitq.txt"))
-        supported = true;
+                                                                                 if (ends_with (full, "drumkit.labooh"))
+                                                                                     supported = true;
 
-      if (! supported)
-        return;
+                                                                                 if (ends_with (full, "drumkitq.txt")) //FIXME - obsolete?
+                                                                                     supported = true;
 
-      audioProcessor.drumkit_path = full;
+                                                                                 if (! supported)
+                                                                                     return;
 
-      tmr_leds.stopTimer();
+                                                                                 audioProcessor.drumkit_path = full;
 
-      audioProcessor.reset_layer_index();
-      audioProcessor.load_kit (full);
-      load_kit();
+                                                                                 tmr_leds.stopTimer();
 
-      need_to_update_cells = false;
+                                                                                 audioProcessor.reset_layer_index();
+                                                                                 audioProcessor.load_kit (full);
+                                                                                 load_kit(); //updates gui
 
-      // log (audioProcessor.drumkit->get_description());
+                                                                                 need_to_update_cells = false;
 
-      //update gui with timer
-      tmr_leds.startTimer (1000 / 15); //15 FPS
-    });
-  };
+                                                                                 // log (audioProcessor.drumkit->get_description());
+
+                                                                                 //update gui with timer
+                                                                                 tmr_leds.startTimer (1000 / 15); //15 FPS
+                                                                              });
+                                                                       };
 
 
   bt_kit_adapt.setButtonText ("ADAPT");
@@ -1126,8 +1127,8 @@ valueTreeState (vts)
   bt_kit_adapt.setSize (54, 32);
 
   bt_kit_adapt.onClick = [this] {
-    adapt();
-  };
+                                 adapt();
+                                };
 
 
 
@@ -1138,96 +1139,93 @@ valueTreeState (vts)
   bt_kit_info.setTopLeftPosition (bt_kit_adapt.getRight() + XFILLER, bt_kit_adapt.getY());
   bt_kit_info.setSize (bt_kit_adapt.getWidth(), bt_kit_adapt.getHeight());
   bt_kit_info.onClick = [this]
-  {
-    if (! audioProcessor.drumkit)
-      return;
+                        {
+                         if (! audioProcessor.drumkit)
+                            return;
 
-    // Пробуем загрузить info.txt из папки кита
-    juce::String info_text;
+                         // Пробуем загрузить info.txt из папки кита
+                         juce::String info_text;
 
-    std::string kit_dir = audioProcessor.drumkit->kit_dir;
-    if (! kit_dir.empty())
-    {
-      juce::File info_file (juce::File (kit_dir).getChildFile ("info.txt"));
-      if (info_file.existsAsFile())
-        info_text = info_file.loadFileAsString();
-    }
+                         std::string kit_dir = audioProcessor.drumkit->kit_dir;
+                         if (! kit_dir.empty())
+                            {
+                             juce::File info_file (juce::File (kit_dir).getChildFile ("info.txt"));
+                             if (info_file.existsAsFile())
+                                info_text = info_file.loadFileAsString();
+                            }
 
-    const int W = 520;
-    const int H = 400;
+                        const int W = 520;
+                        const int H = 400;
 
-    // Создаём окно один раз
-    if (! wnd_kit_info)
-    {
-      wnd_kit_info = std::make_unique<CDocumentWindow> (
-        "KIT INFO",
-        juce::Colours::darkslategrey,
-        juce::DocumentWindow::TitleBarButtons::closeButton,
-        false);
+                        // Создаём окно один раз
+                        if (! wnd_kit_info)
+                           {
+                            wnd_kit_info = std::make_unique<CDocumentWindow> (
+                                                                              "KIT INFO",
+                                                                              juce::Colours::darkslategrey,
+                                                                              juce::DocumentWindow::TitleBarButtons::closeButton,
+                                                                              false);
 
-      auto* content = new juce::Component();
-      content->setSize (W, H);
+                           auto* content = new juce::Component();
+                           content->setSize (W, H);
 
-      txt_kit_info = std::make_unique<juce::TextEditor>();
-      txt_kit_info->setMultiLine (true, true);
-      txt_kit_info->setReadOnly (true);
-      txt_kit_info->setScrollbarsShown (true);
-      txt_kit_info->setCaretVisible (false);
-      txt_kit_info->setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff1e1e1e));
-      txt_kit_info->setColour (juce::TextEditor::textColourId,        juce::Colours::whitesmoke);
-      txt_kit_info->setColour (juce::TextEditor::outlineColourId,     juce::Colours::grey);
-      txt_kit_info->setBounds (8, 8, W - 16, H - 56);
+                           txt_kit_info = std::make_unique<juce::TextEditor>();
+                           txt_kit_info->setMultiLine (true, true);
+                           txt_kit_info->setReadOnly (true);
+                           txt_kit_info->setScrollbarsShown (true);
+                           txt_kit_info->setCaretVisible (false);
+                           txt_kit_info->setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff1e1e1e));
+                           txt_kit_info->setColour (juce::TextEditor::textColourId,        juce::Colours::whitesmoke);
+                           txt_kit_info->setColour (juce::TextEditor::outlineColourId,     juce::Colours::grey);
+                           txt_kit_info->setBounds (8, 8, W - 16, H - 56);
 
-      bt_kit_info_close = std::make_unique<juce::TextButton> ("CLOSE");
-      bt_kit_info_close->setBounds (W - 108, H - 40, 100, 32);
-      bt_kit_info_close->onClick = [this]
-      {
-        if (wnd_kit_info)
-        {
-          wnd_kit_info->setVisible (false);
-          wnd_kit_info->removeFromDesktop();
-        }
-      };
+                           bt_kit_info_close = std::make_unique<juce::TextButton> ("CLOSE");
+                           bt_kit_info_close->setBounds (W - 108, H - 40, 100, 32);
+                           bt_kit_info_close->onClick = [this]
+                                                        {
+                                                         if (wnd_kit_info)
+                                                            {
+                                                             wnd_kit_info->setVisible (false);
+                                                             wnd_kit_info->removeFromDesktop();
+                                                            }
+                                                        };
 
-      content->addAndMakeVisible (*txt_kit_info);
-      content->addAndMakeVisible (*bt_kit_info_close);
+                          content->addAndMakeVisible (*txt_kit_info);
+                          content->addAndMakeVisible (*bt_kit_info_close);
 
-      wnd_kit_info->setContentOwned (content, true);
-      wnd_kit_info->setResizable (false, false);
-    }
+                          wnd_kit_info->setContentOwned (content, true);
+                          wnd_kit_info->setResizable (false, false);
+                         }
 
-    // Заполняем текстом
-    if (info_text.isNotEmpty())
-      txt_kit_info->setText (info_text, juce::dontSendNotification);
-    else
-      txt_kit_info->setText ("(info.txt not found in kit folder)",
-                             juce::dontSendNotification);
+                       // Заполняем текстом
+                      if (info_text.isNotEmpty())
+                          txt_kit_info->setText (info_text, juce::dontSendNotification);
+                      else
+                          txt_kit_info->setText ("(info.txt not found in kit folder)",
+                                                  juce::dontSendNotification);
 
-      // Добавляем на рабочий стол
-      if (! wnd_kit_info->isOnDesktop())
-        wnd_kit_info->addToDesktop (juce::ComponentPeer::windowIsTemporary);
+                      // Добавляем на рабочий стол
+                      if (! wnd_kit_info->isOnDesktop())
+                         wnd_kit_info->addToDesktop (juce::ComponentPeer::windowIsTemporary);
 
-    wnd_kit_info->setVisible (true);
-    wnd_kit_info->toFront (true);
+                      wnd_kit_info->setVisible (true);
+                      wnd_kit_info->toFront (true);
 
-    // Центрируем по центру монитора, на котором находится плагин
-    auto* display = juce::Desktop::getInstance()
-    .getDisplays()
-    .getDisplayForRect (getScreenBounds());
+                      // Центрируем по центру монитора, на котором находится плагин
+                      auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds());
 
-    juce::Rectangle<int> area = display ? display->userArea
-    : juce::Rectangle<int> (0, 0, 1920, 1080);
+                      juce::Rectangle<int> area = display ? display->userArea : juce::Rectangle<int> (0, 0, 1920, 1080);
 
-    // Размер окна с учётом заголовка/рамки
-    auto wb = wnd_kit_info->getBounds();
-    int wndW = wb.getWidth()  > 0 ? wb.getWidth()  : W;
-    int wndH = wb.getHeight() > 0 ? wb.getHeight() : H;
+                      // Размер окна с учётом заголовка/рамки
+                      auto wb = wnd_kit_info->getBounds();
+                      int wndW = wb.getWidth()  > 0 ? wb.getWidth()  : W;
+                      int wndH = wb.getHeight() > 0 ? wb.getHeight() : H;
 
-    int x = area.getCentreX() - wndW / 2;
-    int y = area.getCentreY() - wndH / 2;
+                      int x = area.getCentreX() - wndW / 2;
+                      int y = area.getCentreY() - wndH / 2;
 
-    wnd_kit_info->setBounds (x, y, wndW, wndH);
-  };
+                      wnd_kit_info->setBounds (x, y, wndW, wndH);
+                    };
 
   //END KIT BUTTONS
   //////////////////////////

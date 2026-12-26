@@ -26,7 +26,7 @@ float warmify (float x, float warmth)
   warmth = std::min (1.0f, std::max(0.0f, warmth));
 
   // Применяем теплое, аналоговое воздействие на сигнал
-  float warm_x = x * (1.0f - warmth) + std::sinf(x * pi_f) * warmth;
+  float warm_x = x * (1.0f - warmth) + std::sin (x * pi_f) * warmth;
 
   // Ограничиваем значения в диапазоне от -1 до 1
   warm_x = std::min (1.0f, std::max (-1.0f, warm_x));
