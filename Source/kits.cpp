@@ -2431,7 +2431,7 @@ void CDrumKitsScanner::scan()
   sfnm += "\\";
   sfnm += ".hydrogen\\data\\drumkits"; //for example. C://Users/test/.hydrogen/data/
 
-  if (scan_hydrogen_kits))
+  if (scan_hydrogen_kits)
      {
       v_kits_locations.push_back (sfnm);
       v_kits_locations.push_back ("C:\\Program Files\\Hydrogen\\data\\drumkits");
