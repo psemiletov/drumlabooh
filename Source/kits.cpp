@@ -2347,7 +2347,7 @@ void CDrumKitsScanner::scan()
   options.load (options_fname);
 
   bool scan_hydrogen_kits = options.get_bool ("scan_hydrogen_kits", true);
-  bool scan_sfz_kits = options.get_bool ("scan_hydrogen_kits", true);
+  bool scan_sfz_kits = options.get_bool ("scan_sfz_kits", true);
 
 
   v_kits_dirs.clear();
@@ -2478,7 +2478,7 @@ void CDrumKitsScanner::scan()
            //15.0
            auto res = map_kits.insert (std::pair<std::string, std::string> (kit_name, kd));
            if (res.second)
-             v_kits_names.push_back (kit_name);
+               v_kits_names.push_back (kit_name);
 
            continue;
           }

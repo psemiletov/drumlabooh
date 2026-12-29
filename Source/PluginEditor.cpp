@@ -1234,16 +1234,14 @@ valueTreeState (vts)
 
   //DRUMCELLS
 
-
   drumcells_container.setSize (drumcells[0].getWidth() + XFILLER, drumcells[0].getHeight() * 36);
 
-
   for (size_t i = 0; i < 36; i++)
-  {
-    drumcells[i].setTopLeftPosition (0, i * drumcells[i].getHeight());
-    drumcells_container.addAndMakeVisible (drumcells[i]);
-    drumcells[i].attach_params (this, i);
-  }
+      {
+       drumcells[i].setTopLeftPosition (0, i * drumcells[i].getHeight());
+       drumcells_container.addAndMakeVisible (drumcells[i]);
+       drumcells[i].attach_params (this, i);
+      }
 
 
   //  load_kit (audioProcessor.drumkit_path);
@@ -1316,37 +1314,34 @@ valueTreeState (vts)
   sl_base_note.setValue (audioProcessor.base_note_number);
 
   sl_base_note.onValueChange = [this](int newValue)
-  {
-    audioProcessor.base_note_number = newValue;
-    // DBG("Value changed to: " << newValue); // для отладки
+                               {
+                                audioProcessor.base_note_number = newValue;
 
-    if (! audioProcessor.drumkit)
-      return;
+                                if (! audioProcessor.drumkit)
+                                   return;
 
-    for (size_t i = 0; i < 36; i++)
-    {
-      CDrumSample *s = audioProcessor.drumkit->a_samples[i];
-      drumcells[i].cell_label.setTooltip ("");
+                                for (size_t i = 0; i < 36; i++)
+                                    {
+                                     CDrumSample *s = audioProcessor.drumkit->a_samples[i];
+                                     drumcells[i].cell_label.setTooltip ("");
 
-      if (! s)
-        continue;
+                                     if (! s)
+                                         continue;
 
+                                     std::string midi_note_auto = "if MIDI map mode = Auto, MIDI note #: " + std::to_string (i + audioProcessor.base_note_number);
+                                     std::string midi_note_kit = "if MIDI map mode = Kit, MIDI note #: ";
 
-      std::string midi_note_auto = "if MIDI map mode = Auto, MIDI note #: " + std::to_string (i + audioProcessor.base_note_number);
-      std::string midi_note_kit = "if MIDI map mode = Kit, MIDI note #: ";
+                                     int mapped_note = -1;
 
-      int mapped_note = -1;
+                                     if (s->mapped_note != -1)
+                                         midi_note_kit += std::to_string (s->mapped_note);
+                                     else
+                                         midi_note_kit += "not defined";
 
-      if (s->mapped_note != -1)
-        midi_note_kit += std::to_string (s->mapped_note);
-      else
-        midi_note_kit += "not defined";
-
-      std::string tooltip = midi_note_auto + "\n" + midi_note_kit;
-
-      drumcells[i].cell_label.setTooltip (tooltip);
-    }
-  };
+                                     std::string tooltip = midi_note_auto + "\n" + midi_note_kit;
+                                     drumcells[i].cell_label.setTooltip (tooltip);
+                                    }
+                               };
 
 
   //VELOCITY SENSITIVITY

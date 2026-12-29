@@ -773,7 +773,7 @@ void CAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
 
        if (drumkit->kit_type == KIT_TYPE_HYDROGEN)
-           s->trigger_sample (velocity);
+           s->trigger_sample (velocity); // normalized level (0.0..1.0), not raw MIDI velocity
        else //new
        if (s->layer_index_mode == LAYER_INDEX_MODE_ALT)
           s->trigger_sample_uint_by_index (uvelocity, velocity);
