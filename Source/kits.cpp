@@ -2400,7 +2400,7 @@ void CDrumKitsScanner::scan()
   v_kits_locations.push_back ("/usr/share/drumlabooh-kits");
   v_kits_locations.push_back ("/usr/local/share/drumlabooh-kits");
 
-  if (scan_hydrogen_kits)
+//  if (scan_hydrogen_kits)
      {
       v_kits_locations.push_back (get_home_dir() + "/.hydrogen/data/drumkits");
       v_kits_locations.push_back ("/usr/share/hydrogen/data/drumkits");
@@ -2409,7 +2409,7 @@ void CDrumKitsScanner::scan()
       v_kits_locations.push_back ("/usr/share/drmr/drumkits");
      }
 
-  if (scan_sfz_kits)
+  //if (scan_sfz_kits)
      v_kits_locations.push_back (get_home_dir() + "/sfz-kits");
 
 
@@ -2437,7 +2437,7 @@ void CDrumKitsScanner::scan()
   v_kits_locations.push_back ("d:\\drum_dirs");
 
 
-  if (scan_sfz_kits)
+  //if (scan_sfz_kits)
      {
       v_kits_locations.push_back ("c:\\sfz-kits");
       v_kits_locations.push_back ("d:\\sfz-kits");
@@ -2466,7 +2466,7 @@ void CDrumKitsScanner::scan()
   sfnm += "\\";
   sfnm += ".hydrogen\\data\\drumkits"; //for example. C://Users/test/.hydrogen/data/
 
-  if (scan_hydrogen_kits)
+//  if (scan_hydrogen_kits)
      {
       v_kits_locations.push_back (sfnm);
       v_kits_locations.push_back ("C:\\Program Files\\Hydrogen\\data\\drumkits");
@@ -2521,7 +2521,7 @@ void CDrumKitsScanner::scan()
 
        std::string fname = kd + "/drumkit.xml";
 
-       if (file_exists (fname))
+       if (file_exists (fname) && scan_hydrogen_kits)
           kit_exists = true;
        else
            {
@@ -2538,7 +2538,7 @@ void CDrumKitsScanner::scan()
                       fname = kd + "/drumkit.txt";
                       if (file_exists (fname))
                          kit_exists = true;
-                      else
+                      else if (scan_sfz_kits)
                           {
                            //ищем SFZ
 
