@@ -1840,6 +1840,35 @@ void CDrumKit::load_hydrogen (const std::string &data)
 }
 
 
+void CDrumKit::load_directory_full (const std::string &path, int sample_rate) //for OPEN DIR button
+{
+
+  if (path.empty())
+      return;
+
+  auto start = std::chrono::high_resolution_clock::now();
+
+  samplerate = sample_rate;
+
+  std::string filename = resolve_symlink (path.c_str());
+
+  kit_filename = filename;
+  kit_dir = get_file_path (kit_filename);
+
+  load_directory (kit_filename);
+
+  load_actually();
+
+  setup_auto_mute();
+
+  auto stop = std::chrono::high_resolution_clock::now();
+//  auto duration_msecs = std::chrono::duration_cast<chrono::milliseconds>(stop - start);
+
+  load_duration_msecs = std::chrono::duration_cast<std::chrono::milliseconds>(stop - start).count();
+  str_load_duration_msecs  = "Loaded, msecs: " + std::to_string (load_duration_msecs);
+}
+
+
 void CDrumKit::load (const std::string &fname, int sample_rate)
 {
 //  if (! scan_mode)

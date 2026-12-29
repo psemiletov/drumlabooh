@@ -567,7 +567,7 @@ int CAudioProcessor::load_int_keyval (const std::string &key, int defval)
 }
 
 
-bool CAudioProcessor::load_kit (const std::string &fullpath)
+bool CAudioProcessor::load_kit (const std::string &fullpath, bool dir_mode)
 {
   if (fullpath.empty())
       return false;
@@ -587,25 +587,19 @@ bool CAudioProcessor::load_kit (const std::string &fullpath)
 
   drumkit = new CDrumKit;
 
-  drumkit->load (fullpath, session_samplerate);
+  if (! dir_mode)
+      drumkit->load (fullpath, session_samplerate);
+  else
+      drumkit-> load_directory_full (fullpath, session_samplerate);
 
   for (size_t i = 0; i < 36; i++)
       {
-        //загрузи в КИТС из layer_index
-       //////////НОВОЕ!!! 
        CDrumSample* s = drumkit->a_samples[i];
        if (s)
           s->current_layer = layer_index[i]; //в layer_index загружено из параметров плагина
         
-  //     std::cout << "layer_index[i]: " << i << " :" << layer_index[i] << std::endl; 
-        
-       //if (drumkit->a_samples[i])
-         // drumkit->a_samples[i]->current_layer = (*(layer_index[i]))
-        
        lp[i].reset();
        hp[i].reset();
-//       hp[i].mode = FILTER_MODE_HIGHPASS;
-    //   hp[i].reset(); //FIXME зачем в третий раз??
       }
 
 //resume

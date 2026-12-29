@@ -441,8 +441,10 @@ public:
   
 //END OF OPTIONS CONTROLS  
 
+  juce::TextButton bt_dir_open;
   juce::TextButton bt_file_open;
   std::unique_ptr <juce::FileChooser> dlg_fileopen;
+  std::unique_ptr<juce::FileChooser> dlg_diropen;
   
   juce::TextButton bt_kit_adapt;
   //juce::TextButton bt_kit_save;

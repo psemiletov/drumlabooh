@@ -130,7 +130,7 @@ public:
   void reset_layer_index();
   
 //load the drumkit
-  bool load_kit (const std::string &fullpath);
+  bool load_kit (const std::string &fullpath, bool dir_mode = false);
 
 //utility functions to deal with parameters
   void save_string_keyval (const std::string &key, const std::string &val);

@@ -1,5 +1,5 @@
 /*
-written at 2023-25 by Peter Semiletov
+written at 2023-26 by Peter Semiletov
 this code is the public domain
 */
 
@@ -1054,12 +1054,59 @@ valueTreeState (vts)
 
   //SOME BUTTONS
 
-  bt_file_open.setButtonText ("OPEN");
+  bt_dir_open.setButtonText ("DIR");
+  addAndMakeVisible (bt_dir_open);
+  bt_dir_open.setTooltip ("Select a directory with drum samples to open");
+  bt_dir_open.setTopLeftPosition (gr_kit_tools.getX() + XFILLER + 2, log_area.getBottom() + 2);
+  bt_dir_open.setSize (54, 32);
+
+  bt_dir_open.onClick = [this] {
+    dlg_diropen = std::make_unique<juce::FileChooser> (
+      "Select directory with drum samples...",
+      juce::File::getSpecialLocation (juce::File::userHomeDirectory),
+                                                       "*",
+                                                       true);
+
+    auto dirChooserFlags = juce::FileBrowserComponent::openMode
+    | juce::FileBrowserComponent::canSelectDirectories;
+
+    juce::Component::SafePointer<CAudioProcessorEditor> safeThis (this);
+
+    dlg_diropen->launchAsync (dirChooserFlags, [safeThis] (const juce::FileChooser& chooser)
+    {
+      if (! safeThis)
+        return;
+
+      juce::File dir = chooser.getResult();
+
+      if (! dir.isDirectory())
+        return;
+
+      std::string full (dir.getFullPathName().toRawUTF8());
+
+      safeThis->audioProcessor.drumkit_path = full;
+
+      safeThis->tmr_leds.stopTimer();
+      safeThis->need_to_update_cells = false;
+
+      safeThis->audioProcessor.reset_layer_index();
+      safeThis->audioProcessor.load_kit (full, true);
+
+      safeThis->load_kit();
+
+      safeThis->tmr_leds.startTimer (1000 / 15); // 15 FPS
+    });
+  };
+
+
+
+  bt_file_open.setButtonText ("FILE");
   addAndMakeVisible (bt_file_open);
   bt_file_open.setTooltip ("Select the drumkit file to open");
 
-  bt_file_open.setTopLeftPosition (gr_kit_tools.getX() + XFILLER + 2, log_area.getBottom() + 2);
+  bt_file_open.setTopLeftPosition (bt_dir_open.getRight() + XFILLER, bt_dir_open.getY());
   bt_file_open.setSize (54, 32);
+
 
   bt_file_open.onClick = [this] {
 

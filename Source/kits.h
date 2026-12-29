@@ -210,6 +210,8 @@ public:
   void load_labooh_xml (const std::string &tdata);
 
   void load_directory (const std::string &path);
+  void load_directory_full (const std::string &path,  int sample_rate); //for OPEN DIR button
+
 
   void load_qtxt (const std::string &data);
   void load_sfz (const std::string &data);
