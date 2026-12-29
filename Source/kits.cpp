@@ -1106,6 +1106,9 @@ void CDrumKit::load_directory (const std::string &path)
   if (instrument_dirs.size() == 0)
       return;
   
+  std::sort (instrument_dirs.begin(), instrument_dirs.end());
+
+
   if (instrument_dirs.size() > 36)
       instrument_dirs.resize (36);
    
@@ -1124,6 +1127,8 @@ void CDrumKit::load_directory (const std::string &path)
        
        if (v_fnames.size() == 0)
            continue;
+
+        std::sort (v_fnames.begin(), v_fnames.end());
          
        if (v_fnames.size() > 127)
            v_fnames.resize (127);
@@ -1893,7 +1898,8 @@ void CDrumKit::load (const std::string &fname, int sample_rate)
   kit_dir = get_file_path (kit_filename);
   
   //FIXME: надо исследовать насколько они вааще нужны, эти кит дирз
-  if (is_kit_dir (kit_filename))
+  //if (is_kit_dir (kit_filename))
+  if (is_kit_dir (kit_filename) || is_directory_safe (kit_filename))
      {
       //LOAD DIRECTORY
 
