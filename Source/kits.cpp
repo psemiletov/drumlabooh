@@ -1086,6 +1086,40 @@ void CDrumKit::load_labooh_xml (const std::string &data)
 }
 
 
+static int gm_dir_rank (const std::string &dir_path)
+{
+  std::string name = string_to_lower (get_last_part (dir_path));
+
+  auto has = [&] (const char *s) { return name.find (s) != std::string::npos; };
+
+  if (has ("kick") || has ("bd") || has ("bass_drum")) return 10;
+  if (has ("rim") || has ("sidestick"))                 return 20;
+  if (has ("snare") || has ("sd"))                      return 30;
+  if (has ("clap"))                                     return 40;
+  if (has ("tom_lo") || has ("floor_tom"))              return 50;
+  if (has ("tom_mid") || has ("mid_tom"))               return 51;
+  if (has ("tom_hi") || has ("high_tom") || has ("tom"))return 52;
+  if (has ("closed") || has ("hh_c") || has ("hat_c"))   return 60;
+  if (has ("pedal"))                                    return 65;
+  if (has ("open") || has ("hh_o") || has ("hat_o"))    return 70;
+  if (has ("hat") || has ("hihat"))                     return 75;
+  if (has ("crash"))                                    return 80;
+  if (has ("ride"))                                     return 90;
+  return 999;
+}
+
+static bool parse_leading_number (const std::string &s, long &out)
+{
+  size_t i = 0;
+  while (i < s.size() && std::isdigit (static_cast<unsigned char>(s[i])))
+    ++i;
+  if (i == 0)
+    return false;
+  out = std::strtol (s.substr (0, i).c_str(), nullptr, 10);
+  return true;
+}
+
+
 void CDrumKit::load_directory (const std::string &path)
 {
 //  std::cout << "void CDrumKit::load_labooh_xml (const std::string &data)\n";
@@ -1106,9 +1140,41 @@ void CDrumKit::load_directory (const std::string &path)
   if (instrument_dirs.size() == 0)
       return;
   
-  std::sort (instrument_dirs.begin(), instrument_dirs.end());
+ // std::sort (instrument_dirs.begin(), instrument_dirs.end());
 
 
+  std::sort (instrument_dirs.begin(), instrument_dirs.end(),
+             [] (const std::string &a, const std::string &b)
+             {
+               const std::string name_a = get_last_part (a);
+               const std::string name_b = get_last_part (b);
+
+               long num_a = 0;
+               long num_b = 0;
+               const bool has_num_a = parse_leading_number (name_a, num_a);
+               const bool has_num_b = parse_leading_number (name_b, num_b);
+
+               if (has_num_a && has_num_b)
+               {
+                 if (num_a != num_b)
+                   return num_a < num_b;
+                 return string_to_lower (name_a) < string_to_lower (name_b);
+               }
+
+               if (has_num_a != has_num_b)
+                 return has_num_a; // пронумерованные папки — раньше ненумерованных
+
+                 const int rank_a = gm_dir_rank (a);
+               const int rank_b = gm_dir_rank (b);
+
+               if (rank_a != rank_b)
+                 return rank_a < rank_b;
+
+               return string_to_lower (name_a) < string_to_lower (name_b);
+             });
+
+
+  //
   if (instrument_dirs.size() > 36)
       instrument_dirs.resize (36);
    
