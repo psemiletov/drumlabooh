@@ -357,8 +357,8 @@ public:
 class CAudioProcessorEditor: public juce::AudioProcessorEditor,
                              public juce::Button::Listener,
                              public juce::ComboBox::Listener,
-                             public juce::Slider::Listener
-                             //public juce::FileDragAndDropTarget
+                             public juce::Slider::Listener,
+                             public juce::FileDragAndDropTarget
 {
 public:
 
@@ -517,8 +517,8 @@ public:
   void buttonClicked (juce::Button* button) override;
 
 
-  // В CAudioProcessorEditor
-  /*
+//DnD for DIR-BASED kits
+
   bool is_dir_drag_over = false;
 
   bool isInterestedInFileDrag (const juce::StringArray& files) override
@@ -565,7 +565,7 @@ public:
     load_kit();
     tmr_leds.startTimer (1000 / 15);
   }
-*/
+
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CAudioProcessorEditor)
 };

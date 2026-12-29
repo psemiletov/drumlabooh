@@ -841,8 +841,10 @@ void CAudioProcessorEditor::adapt()
      return;
 
   if (audioProcessor.drumkit->is_dir_kit)
-     return;
-
+     {
+      log ("Cannot adapt a directory-based kit");
+      return;
+     }
    
   if (audioProcessor.drumkit->kit_type == KIT_TYPE_DRUMLABOOH)
      {
