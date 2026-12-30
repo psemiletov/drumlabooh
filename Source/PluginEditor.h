@@ -504,9 +504,6 @@ public:
   
   void adapt_drumlabooh();
   
-  
-  
-  //void save_quick_kit();
     
   void paint (juce::Graphics&) override;
   void resized() override;
@@ -521,50 +518,11 @@ public:
 
   bool is_dir_drag_over = false;
 
-  bool isInterestedInFileDrag (const juce::StringArray& files) override
-  {
-    if (files.size() != 1)
-      return false;
+  bool isInterestedInFileDrag (const juce::StringArray& files) override;
+  void fileDragEnter (const juce::StringArray&, int, int) override;
+  void fileDragExit (const juce::StringArray&) override;
+  void filesDropped (const juce::StringArray& files, int, int) override;
 
-    juce::File f (files[0]);
-    return f.isDirectory();
-  }
-
-  void fileDragEnter (const juce::StringArray&, int, int) override
-  {
-    is_dir_drag_over = true;
-    repaint();
-  }
-
-  void fileDragExit (const juce::StringArray&) override
-  {
-    is_dir_drag_over = false;
-    repaint();
-  }
-
-  void filesDropped (const juce::StringArray& files, int, int) override
-  {
-    is_dir_drag_over = false;
-    repaint();
-
-    if (files.isEmpty())
-      return;
-
-    juce::File dir (files[0]);
-    if (! dir.isDirectory())
-      return;
-
-    std::string full (dir.getFullPathName().toRawUTF8());
-
-    audioProcessor.drumkit_path = full;
-    tmr_leds.stopTimer();
-    need_to_update_cells = false;
-
-    audioProcessor.reset_layer_index();
-    audioProcessor.load_kit (full, true);
-    load_kit();
-    tmr_leds.startTimer (1000 / 15);
-  }
 
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CAudioProcessorEditor)

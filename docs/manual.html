@@ -73,7 +73,7 @@
 
 <p>When Drumlabooh starts, it scans all available kits and <b>displays a list of them</b> for you to choose from. You can also click the <b>FILE</b> button below the kit information section to manually select a drumkit file from any location. Choose an <code>.xml</code> (Hydrogen format), <code>.sfz</code> (SFZ), or <code>drumkit.txt</code> or <code>drumkit.labooh</code> (Drumlabooh format) file in the drumkit’s folder.</p>
 
-<p>Click <b>DIR</b> to load any folder as a drumkit, or drag and drop a folder from your file manager. A drumkit folder must contain instrument subfolders with samples, such as kicks and snares.</p>
+<p>Click <b>DIR</b> to load a folder of <b>one-shots</b> as a drumkit, or drag and drop a folder (<b>one-shots</b>, SFZ, a Hydrogen kit, or a Drumlabooh kit) from your file manager. Folder-based kits without a kit file expect samples in instrument subfolders, such as kicks and snares.</p>
 
 <p> However, this method is boring - it is much easier to select kits from the scanned list. If the drum kit is located somewhere inside your home directory, Drumlabooh saves a relative path to it, so when transferring your DAW project to another computer (provided the same drum kit is installed there), the plugin will pick it up.</p>
 
@@ -137,7 +137,7 @@ You can add your own custom folders to this list. To do this, create a text file
 
 <h3>2.2 Folder Kits</h3>
 
-<p>Drumlabooh can use directories placed at <i>$HOME/drum_dirs</i>, <i>C:\drum_dirs</i>, or <i>D:\drum_dirs</i> as ready-to-use Alternate Sample kits. Just create a <i>drum_dirs</i> directory and put, for example, a <i>My Drumkit</i> folder inside, where you place the samples in subdirectories as follows (names can vary):</p>
+<p>Drumlabooh automatically scans preset directories - <i>$HOME/drum_dirs</i>, <i>C:\drum_dirs</i>, or <i>D:\drum_dirs</i> - for alternate-sample kits made of <b>one-shots</b>, but you can also open folders outside those paths using the <b>DIR</b> button or by <b>dragging and dropping</b> a folder onto the Drumlabooh window. For example, create a kit folder like <i>My Drumkit</i> (inside one of those directories or anywhere else) and place the samples in subdirectories as follows (names can vary):</p>
 
 <pre>1. Kick
            kick01.wav

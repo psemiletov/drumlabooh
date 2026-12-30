@@ -1964,3 +1964,83 @@ void CDrumCell::apply_preset_number (int n)
   editor->audioProcessor.suspendProcessing (false);
   editor->tmr_leds.startTimer (1000 / 15); // 15 FPS
 }
+
+
+
+static std::string detect_kit_file_in_dir (const std::string &dir_path)
+{
+  const std::vector<std::string> candidates = {
+    "drumkit.labooh",
+    "drumkitq.txt",
+    "drumkit.txt",
+    "drumkit.xml"
+  };
+
+  for (const auto &name : candidates)
+  {
+    std::string p = dir_path + "/" + name;
+    if (file_exists (p))
+      return p;
+  }
+
+  // ищем .sfz в корне папки
+  auto sfz_files = files_get_list (dir_path, ".sfz");
+  if (! sfz_files.empty())
+    return sfz_files[0];
+
+  return {}; // не нашли файл кита -> значит это dir-kit
+}
+
+
+bool CAudioProcessorEditor::isInterestedInFileDrag (const juce::StringArray& files)
+{
+  if (files.size() != 1)
+     return false;
+
+  juce::File f (files[0]);
+  return f.isDirectory();
+}
+
+
+void CAudioProcessorEditor::fileDragEnter (const juce::StringArray&, int, int)
+{
+  is_dir_drag_over = true;
+  repaint();
+}
+
+
+void CAudioProcessorEditor::fileDragExit (const juce::StringArray&)
+{
+  is_dir_drag_over = false;
+  repaint();
+}
+
+
+void CAudioProcessorEditor::filesDropped (const juce::StringArray& files, int, int)
+{
+  is_dir_drag_over = false;
+  repaint();
+
+  if (files.isEmpty())
+    return;
+
+  juce::File dir (files[0]);
+  if (! dir.isDirectory())
+    return;
+
+  std::string full (dir.getFullPathName().toRawUTF8());
+  std::string kit_file = detect_kit_file_in_dir (full); // .labooh / q.txt / .txt / .xml / .sfz
+
+  bool as_dir_kit = kit_file.empty();
+  std::string target = as_dir_kit ? full : kit_file;
+
+  audioProcessor.drumkit_path = target;
+  tmr_leds.stopTimer();
+  need_to_update_cells = false;
+
+  audioProcessor.reset_layer_index();
+  audioProcessor.load_kit (target, as_dir_kit);
+  load_kit();
+  tmr_leds.startTimer (1000 / 15);
+}
+

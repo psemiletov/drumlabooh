@@ -1082,10 +1082,10 @@ void CDrumKit::load_labooh_xml (const std::string &data)
     image_fname = kitimg;
 
   loaded = true;
-
 }
 
 
+//check folder names to sort them according to GM
 static int gm_dir_rank (const std::string &dir_path)
 {
   std::string name = string_to_lower (get_last_part (dir_path));
@@ -1108,14 +1108,18 @@ static int gm_dir_rank (const std::string &dir_path)
   return 999;
 }
 
+
 static bool parse_leading_number (const std::string &s, long &out)
 {
   size_t i = 0;
   while (i < s.size() && std::isdigit (static_cast<unsigned char>(s[i])))
-    ++i;
+         ++i;
+
   if (i == 0)
-    return false;
+      return false;
+
   out = std::strtol (s.substr (0, i).c_str(), nullptr, 10);
+
   return true;
 }
 
@@ -1963,7 +1967,6 @@ void CDrumKit::load (const std::string &fname, int sample_rate)
   kit_filename = filename;
   kit_dir = get_file_path (kit_filename);
   
-  //FIXME: надо исследовать насколько они вааще нужны, эти кит дирз
   //if (is_kit_dir (kit_filename))
   if (is_kit_dir (kit_filename) || is_directory_safe (kit_filename))
      {
