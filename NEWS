@@ -4,6 +4,8 @@ This is the biggest update in years, although most of the changes are "under the
 
 Another visible addition is the "Vel Sens" slider, replacing the "Ignore MIDI velocity" toggle to control how strongly MIDI note velocity (hit strength) affects volume. Far right sounds like the old default; far left is the equivalent of "Ignore MIDI velocity". Everything in between is fine-tuning. It makes sense to slide it left if soft hits feel too quiet.
 
+Loading folders of one-shots as drumkits is now simpler: you can drag and drop a drumkit folder (containing one-shot samples or a drumkit in a supported format) directly onto the plugin window.
+
 In this new version of Drumlabooh, I rewrote the mixer engine architecture for the stereo version so it is now closer to the multichannel version (yes, they used to have different architectures). Along the way, plenty of internal DSP was rewritten, and safer handling for malformed drumkits was added. The config now has boolean options, "scan_hydrogen_kits" and "scan_sfz_kits", letting you disable scanning for SFZ and Hydrogen kits.
 
 The Windows installer has been tweaked. For Linux, I added another installer - this time with a graphical interface. The old script net-installer isn't going anywhere. The difference with the new one is that it bundles the plugin binaries and drumkits, and lets you choose which plugin formats to install.
@@ -18,6 +20,7 @@ Peter Semiletov
 
    Это самое большое обновление за последние годы, хотя основная часть изменений осталась "под капотом". А из сразу очевидного - я добавил драмкит с индийским парным барабаном, таблой. Маппинг прописан под игру двумя руками.
    Другое заметное на глаз новшество - вместо переключателя Ignore MIDI velocity появился ползунок Vel Sens, влияющий на чувствительность громкости скорости (силы) нажатия на MIDI-клавиши или пэды. Крайнее правое положение - звучит как было раньше по умолчанию, а крайнее левое - аналог Ignore MIDI velocity. Всё что между ними это тонкая подстройка. Имеет смысл сдвигать ползунок левее, если вы ощущаете что звук просаживается на слабых нажатиях.
+   Упростилась загрузка, в качестве драмкитов,  папок с ваншотами - на окно плагина теперь можно просто перетащить папку драмкита (сэмплы-ваншоты, либо папка с драмкитом поддерживаемого формата).
    В новой версии Drumlabooh я переписал архитектуру микшерного движка для стерео-версии плагина, теперь она близка к архитектуре многоканальной версии (да, у них были разные архитектуры). Попутно переписано много внутреннего DSP, добавлена безопасная обработка загрузки неправильных драмкитов. В конфиге появились булевые опции scan_hydrogen_kits и scan_sfz_kits options, позволяющие отключать сканирование SFZ и Hydrogen-китов.
    Подправлен установщик для Windows. Для Linux я добавил еще один установщик - на сей раз с графическим интерфейсом. Старый установщик-скрипт никто не отменяет, отличие нового в том, что в него упакованы бинарники плагина и драмкиты, плюс дается выбор плагины какого типа установить.
    Для сборки под Linux теперь используется JUCE 9, а сборка под Windows остается на JUCE 7, потому что я хочу оставить совместимость с Windows 7. В исходник также добавлена обновленная версия библиотеки PugiXML.

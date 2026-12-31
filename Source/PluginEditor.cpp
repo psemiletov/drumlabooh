@@ -1966,27 +1966,28 @@ void CDrumCell::apply_preset_number (int n)
 }
 
 
+const std::vector<std::string> candidates = {
+  "drumkit.labooh",
+  "drumkitq.txt",
+  "drumkit.txt",
+  "drumkit.xml"
+};
+
 
 static std::string detect_kit_file_in_dir (const std::string &dir_path)
 {
-  const std::vector<std::string> candidates = {
-    "drumkit.labooh",
-    "drumkitq.txt",
-    "drumkit.txt",
-    "drumkit.xml"
-  };
 
   for (const auto &name : candidates)
-  {
-    std::string p = dir_path + "/" + name;
-    if (file_exists (p))
-      return p;
-  }
+      {
+       std::string p = dir_path + "/" + name;
+       if (file_exists (p))
+          return p;
+      }
 
   // ищем .sfz в корне папки
   auto sfz_files = files_get_list (dir_path, ".sfz");
   if (! sfz_files.empty())
-    return sfz_files[0];
+     return sfz_files[0];
 
   return {}; // не нашли файл кита -> значит это dir-kit
 }
@@ -2022,11 +2023,11 @@ void CAudioProcessorEditor::filesDropped (const juce::StringArray& files, int, i
   repaint();
 
   if (files.isEmpty())
-    return;
+     return;
 
   juce::File dir (files[0]);
   if (! dir.isDirectory())
-    return;
+     return;
 
   std::string full (dir.getFullPathName().toRawUTF8());
   std::string kit_file = detect_kit_file_in_dir (full); // .labooh / q.txt / .txt / .xml / .sfz

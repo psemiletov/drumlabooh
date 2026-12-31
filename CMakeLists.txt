@@ -39,7 +39,7 @@ set(VST3_INSTALL_DIR "${CMAKE_INSTALL_PREFIX}/lib/vst3" CACHE PATH "Specifies wh
 endif()
 
 
-set (DRUMSKLADTAG 7.0.1)
+set (DRUMSKLADTAG 8.0.0)
 
 IF (WIN32)
 set (JUCETAG 7.0.10)
