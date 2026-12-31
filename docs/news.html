@@ -36,10 +36,28 @@
     <h2>NEWS</h2>
 
     <div class="news-entry">
-      <div class="news-date">November 30 2026 — <a href="https://github.com/psemiletov/drumlabooh/releases/tag/14.2.0">Drumlabooh 14.2</a></div>
+      <div class="news-date">December 31 2026 — <a href="https://github.com/psemiletov/drumlabooh/releases/tag/15.0.0">Drumlabooh 15</a></div>
 
-<p>More fixes for the randomizer, DSP code optimization, and a fixed Windows installer — it now installs the plugin to a more proper path.
+
+<p>This is the biggest update in years, although most of the changes are "under the hood." As for what you'll notice right away, I've added a drumkit featuring the Indian twin drum, tabla, with mapping laid out for two-handed playing.</p>
+
+
+<p>Another visible addition is the "Vel Sens" slider, replacing the "Ignore MIDI velocity" toggle to control how strongly MIDI note velocity (hit strength) affects volume. Far right sounds like the old default; far left is the equivalent of "Ignore MIDI velocity". Everything in between is fine-tuning. It makes sense to slide it left if soft hits feel too quiet.
 </p>
+
+<p>Loading folders of one-shots as drumkits is now simpler: you can drag and drop a drumkit folder (containing one-shot samples or a drumkit in a supported format) directly onto the plugin window.
+</p>
+
+
+<p>In this new version of Drumlabooh, I rewrote the mixer engine architecture for the stereo version so it is now closer to the multichannel version (yes, they used to have different architectures). Along the way, plenty of internal DSP was rewritten, and safer handling for malformed drumkits was added. The config now has boolean options, "scan_hydrogen_kits" and "scan_sfz_kits", letting you disable scanning for SFZ and Hydrogen kits.
+</p>
+
+<p>The Windows installer has been tweaked. For Linux, I added another installer - this time with a graphical interface. The old script net-installer isn't going anywhere. The difference with the new one is that it bundles the plugin binaries and drumkits, and lets you choose which plugin formats to install.
+</p>
+
+<p>Linux builds now use JUCE 9, while Windows builds stay on JUCE 7 so I can keep Windows 7 compatibility. The source tree also includes an updated version of the pugixml library.
+</p>
+
 
 <p>Stay tuned, Peter Semiletov
 </p>
