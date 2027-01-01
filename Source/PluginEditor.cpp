@@ -1112,8 +1112,18 @@ valueTreeState (vts)
 
   bt_file_open.onClick = [this] {
 
+                                 auto initialDir = File::getSpecialLocation (juce::File::userHomeDirectory);
+                                 const auto kitPath = transform_kit_path_to_local (audioProcessor.drumkit_path);
+                                 const auto kitFile = juce::String::fromUTF8 (kitPath.c_str());
+                                 if (File::isAbsolutePath (kitFile))
+                                    {
+                                     const auto parent = File (kitFile).getParentDirectory();
+                                     if (parent.isDirectory())
+                                        initialDir = parent;
+                                    }
+
                                  dlg_fileopen = std::make_unique<juce::FileChooser> ("Select file to load...",
-                                                File::getSpecialLocation (juce::File::userHomeDirectory),
+                                                initialDir,
                                                 "*.xml;*.txt;*.sfz;*.labooh");
 
                                  auto folderChooserFlags = juce::FileBrowserComponent::openMode;
